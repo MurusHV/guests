@@ -33,7 +33,11 @@ run_adas_tests() {
     if [ -e /sys/class/net/eth0 ]; then
         ip link set dev eth0 up 2>/dev/null || true
         ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
-        if timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1; then
+        net_ok=1
+        for _ in 1 2 3 4 5; do
+            timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 || net_ok=0
+        done
+        if [ "$net_ok" -eq 1 ]; then
             echo "[adas] net test: PASS"
         else
             echo "[adas] net test: FAIL"
@@ -54,6 +58,7 @@ run_adas_tests() {
 
 role=adas
 rootdev=
+sa004_test=0
 if [ -r /proc/cmdline ]; then
     read -r cmdline < /proc/cmdline || cmdline=
     for arg in $cmdline; do
@@ -63,6 +68,9 @@ if [ -r /proc/cmdline ]; then
                 ;;
             root=/dev/vd*|murus.root=/dev/vd*)
                 rootdev=${arg#*=}
+                ;;
+            murus.sa004_test=halt)
+                sa004_test=1
                 ;;
         esac
     done
@@ -85,12 +93,43 @@ case "$role" in
         echo "[service] linux booted"
         if [ -x /usr/bin/murus-service ]; then
             echo "[service] starting /usr/bin/murus-service"
+            if [ "$sa004_test" -eq 1 ]; then
+                echo "[service] SA-004-2 poweroff scheduled"
+                ( sleep 45; echo "[service] SA-004-2 powering off"; poweroff -f ) &
+            fi
             exec /usr/bin/murus-service
         fi
         ;;
     *)
         echo "[adas] linux booted"
         run_adas_tests
+        if [ "$sa004_test" -eq 1 ]; then
+            echo "[adas] SA-004-1 shared register stress"
+            ping -c 50 -i 0.05 -W 1 10.0.2.2 >/dev/null 2>&1 && echo "[adas] SA-004-1 stress: PASS" || echo "[adas] SA-004-1 stress: FAIL"
+            echo "[adas] SA-004-2 waiting for service halt"
+            halt_seen=0
+            tries=0
+            while [ "$tries" -lt 90 ]; do
+                if timeout 4 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1; then
+                    sleep 1
+                else
+                    halt_seen=1
+                    break
+                fi
+                tries=$((tries + 1))
+            done
+            if [ "$halt_seen" -eq 1 ]; then
+                echo "[adas] SA-004-2 service halt observed"
+            else
+                echo "[adas] SA-004-2 service halt timeout"
+            fi
+            echo "[adas] SA-004-2 attempting virtio write after halt"
+            timeout 5 ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1 || true
+            echo "[adas] SA-004-2 guest still alive"
+            echo "[adas] SA-004-3 unauthorized alias write"
+            devmem 0x0c000000 32 1 >/dev/null 2>&1 || echo "[adas] SA-004-3 devmem failed"
+            echo "[adas] SA-004-3 guest survived unauthorized write"
+        fi
         ;;
 esac
 
