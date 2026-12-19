@@ -7,9 +7,8 @@
 # selected with the kernel command line token "murus.role=service".
 # Without that token the VM is an ADAS guest (the default).
 #
-# The service VM may later ship /usr/bin/murus-service (the virtio backend
-# process). If present and executable, the service init execs it; no backend
-# binary is shipped in M3.
+# The service VM ships /usr/bin/murus-service (the virtio backend process).
+# If present and executable, the service init execs it.
 
 PATH=/bin:/sbin:/usr/bin:/usr/sbin
 export PATH
@@ -20,6 +19,73 @@ mount -n -t proc proc /proc 2>/dev/null || true
 mount -n -t sysfs sysfs /sys 2>/dev/null || true
 mount -n -t devtmpfs devtmpfs /dev 2>/dev/null || true
 mount -n -t tmpfs tmpfs /tmp 2>/dev/null || true
+
+# The kernel may warn about opening /dev/console early; make sure PID 1 and
+# the service daemon logs are visible on the PL011 when it exists.
+if [ -c /dev/ttyAMA0 ]; then
+    exec >/dev/ttyAMA0 2>&1
+fi
+
+
+# Temporary ADAS-only diagnostic: read the three virtio-mmio register pages
+# before switch_root and list the matching kernel platform/virtio devices.
+# The hypervisor may expose devices that Linux's virtio_mmio driver silently
+# skips when DEVICE_ID reads 0; these values confirm what the guest sees.
+adas_virtio_probe() {
+    [ -c /dev/mem ] || mknod /dev/mem c 1 1 2>/dev/null || true
+    echo "[adas] virtio-mmio probe (temporary):"
+    for item in blk:0xb000000 net:0xb001000 vsock:0xb002000; do
+        name=${item%%:*}
+        base=${item#*:}
+        magic=$(devmem "$base" 32 2>/dev/null) 2>/dev/null || magic=error
+        version=$(devmem $((base + 4)) 32 2>/dev/null) 2>/dev/null || version=error
+        device=$(devmem $((base + 8)) 32 2>/dev/null) 2>/dev/null || device=error
+        echo "[adas] $name magic=$magic version=$version device=$device"
+    done
+    echo "[adas] /sys/bus/platform/devices/*virtio*:"
+    found=0
+    for d in /sys/bus/platform/devices/*virtio*; do
+        if [ -e "$d" ]; then
+            echo "[adas]   $d"
+            found=1
+        fi
+    done
+    [ "$found" -eq 1 ] || echo "[adas]   (none)"
+    echo "[adas] /sys/bus/virtio/devices:"
+    found=0
+    for d in /sys/bus/virtio/devices/*; do
+        if [ -e "$d" ]; then
+            echo "[adas]   $d"
+            found=1
+        fi
+    done
+    [ "$found" -eq 1 ] || echo "[adas]   (none)"
+}
+
+# ADAS boot-time smoke tests. These run from the final rootfs (or directly
+# from the initramfs when no root= is given), after switch_root.
+run_adas_tests() {
+    if [ -e /sys/class/net/eth0 ]; then
+        ip link set dev eth0 up 2>/dev/null || true
+        ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
+        if timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1; then
+            echo "[adas] net test: PASS"
+        else
+            echo "[adas] net test: FAIL"
+        fi
+    else
+        echo "[adas] net test: FAIL (eth0 missing)"
+    fi
+    if [ -x /usr/bin/vsock-test ]; then
+        if timeout 10 /usr/bin/vsock-test; then
+            echo "[adas] vsock test: PASS"
+        else
+            echo "[adas] vsock test: FAIL"
+        fi
+    else
+        echo "[adas] vsock test: FAIL (vsock-test missing)"
+    fi
+}
 
 role=adas
 rootdev=
@@ -35,6 +101,12 @@ if [ -r /proc/cmdline ]; then
                 ;;
         esac
     done
+fi
+
+# Probe before any switch_root from the initramfs. The rootfs /init carries
+# the same script and the /etc/murus-rootfs marker, so this runs once.
+if [ "$role" = adas ] && [ ! -e /etc/murus-rootfs ]; then
+    adas_virtio_probe
 fi
 
 # Optional rootfs on virtio-blk: when the command line names /dev/vdX and the
@@ -59,6 +131,7 @@ case "$role" in
         ;;
     *)
         echo "[adas] linux booted"
+        run_adas_tests
         ;;
 esac
 

@@ -18,12 +18,14 @@ kernel/
   patches/               numbered target patch queue (empty in M3)
   host/macos-compat.patch  host-tool-only build fixes for macOS (not target code)
 rootfs/init              common role-aware /init (ADAS and service VMs)
+tests/vsock-echo.c       static AF_VSOCK smoke test (CID 2 port 1234, "ping")
 scripts/
-  build-all.sh           end-to-end build: BusyBox, rootfs, initramfs, Kernel, wrapper
+  build-all.sh           end-to-end build: daemon, BusyBox, tests, rootfs, initramfs, kernel, wrapper
   fetch-kernel.sh        verify (and optionally download/extract) the tarball
   build-kernel.sh        build arch/arm64 Image with embedded initramfs
   build-initramfs.sh     assemble the common initramfs from BusyBox + /init
-  build-rootfs.sh        assemble the ext2 rootfs for virtio-blk (with daemon)
+  build-tests.sh         build the static guest test binaries
+  build-rootfs.sh        assemble the ext2 rootfs for virtio-blk (with daemon/tests)
   mkcpio.py              deterministic newc cpio + gzip writer (no cpio needed)
   mkrootfs.py            minimal deterministic ext2 writer (no mke2fs needed)
   wrap-image.py          add the 64-byte Murus image header
@@ -66,24 +68,28 @@ guests/scripts/build-all.sh
 
 `build-all.sh` runs, in order:
 
-1. `service-vm/scripts/build-busybox.sh` → `tarball/m3/busybox`;
-2. `build-rootfs.sh` → `tarball/m3/rootfs.ext2` (the service backend is
-   overlaid at `/usr/bin/murus-service` from `tarball/m3/murus-service`);
-3. `build-initramfs.sh` → `tarball/m3/initramfs.cpio.gz` (embeds the service
-   binary and a byte-identical copy of `rootfs.ext2` at `/rootfs.ext2`);
-4. `fetch-kernel.sh --extract` if needed, then `build-kernel.sh` →
+1. `service-vm/scripts/build-service.sh` → static `tarball/m3/murus-service`
+   from `service-vm/daemon/murus-service.c` (skip with `SKIP_SERVICE=1`);
+2. `service-vm/scripts/build-busybox.sh` → `tarball/m3/busybox`;
+3. `build-tests.sh` → static `tarball/m3/vsock-test` from `tests/vsock-echo.c`;
+4. `build-rootfs.sh` → `tarball/m3/rootfs.ext2` (the service backend and the
+   vsock test are overlaid at `/usr/bin/murus-service` and
+   `/usr/bin/vsock-test`);
+5. `build-initramfs.sh` → `tarball/m3/initramfs.cpio.gz` (embeds the service
+   binary, the vsock test and a byte-identical copy of `rootfs.ext2` at
+   `/rootfs.ext2`);
+6. `fetch-kernel.sh --extract` if needed, then `build-kernel.sh` →
    `tarball/m3/Image` (the initramfs is embedded through
    `CONFIG_INITRAMFS_SOURCE`);
-5. `wrap-image.py` → `tarball/m3/guest-linux.img` (Murus kind 3, raw payload
+7. `wrap-image.py` → `tarball/m3/guest-linux.img` (Murus kind 3, raw payload
    `Image`, load/entry offsets 0);
-6. `verify-artifacts.py --write-lock` → `tarball/m3/SHA256SUMS` and the tracked
+8. `verify-artifacts.py --write-lock` → `tarball/m3/SHA256SUMS` and the tracked
    `artifacts.lock`.
 
-The compiled service-VM backend is an input to the guest build, expected at
-`tarball/m3/murus-service` (override with `SERVICE_BINARY`); it is built from
-`service-vm/daemon/murus-service.c` and is not compiled by `build-all.sh`.
-Individual steps can be re-run. Build outputs and the kernel tree are not
-tracked; `tarball/m3` is outside both git repositories.
+The daemon and test binaries can also be supplied prebuilt with
+`SERVICE_BINARY` and `TEST_BINARY`; `SKIP_SERVICE=1` avoids recompiling the
+daemon. Individual steps can be re-run. Build outputs and the kernel tree are
+not tracked; `tarball/m3` is outside both git repositories.
 
 ## Kernel model and provenance
 
@@ -128,18 +134,29 @@ part of the target queue.
 
 ## Initramfs and rootfs
 
-`initramfs.cpio.gz` contains the static BusyBox, symlinks for its applets, the
-common `/init`, basic `/dev` nodes, the service-VM `/usr` overlay, the static
-`/usr/bin/murus-service` daemon (0755) and `/rootfs.ext2` (0644, byte-identical to the artifact)
-for the daemon's 64 MiB RAM disk. It is assembled with the in-tree
+`initramfs.cpio.gz` contains the static BusyBox (including the `ping`,
+`timeout`, `devmem`, `mknod` and `switch_root` applet links), the common
+`/init`, basic `/dev` nodes, the service-VM `/usr` overlay, the static
+`/usr/bin/murus-service` daemon (0755), `/usr/bin/vsock-test` (0755) and
+`/rootfs.ext2` (0644, byte-identical to the artifact) for the daemon's 64 MiB
+RAM disk. It is assembled with the in-tree
 `mkcpio.py`, so no host `cpio` or `gzip` is needed and output is deterministic
 (uid/gid 0, sorted entries, mtime 0).
 
 The common `/init` mounts proc, sysfs, devtmpfs and tmpfs, reads
 `/proc/cmdline`, and selects the role from `murus.role=service` (default
-ADAS). It prints exactly `[adas] linux booted` or `[service] linux booted`.
-For the service role it execs `/usr/bin/murus-service` if executable; otherwise
-PID 1 sleeps forever. The service role runs from the initramfs (no `root=`);
+ADAS). It prints `[adas] linux booted` or `[service] linux booted`. For the
+service role it execs `/usr/bin/murus-service` if executable; otherwise PID 1
+sleeps forever. The ADAS role runs two boot-time smoke tests after
+`switch_root`: it configures `eth0` with `10.0.2.15/24`, pings the internal
+peer `10.0.2.2`, and runs `/usr/bin/vsock-test`, logging
+`[adas] net test: PASS|FAIL` and `[adas] vsock test: PASS|FAIL` (the test
+itself prints `vsock ok` on success). Before `switch_root`, a temporary ADAS
+diagnostic (skipped once the ext2 rootfs marker exists) reads the three
+virtio-mmio register pages at `0xb000000`, `0xb001000` and `0xb002000` with
+`devmem` (magic/version/device ID) and lists
+`/sys/bus/platform/devices/*virtio*` and `/sys/bus/virtio/devices`; all lines
+are tagged `[adas]`. The service role runs from the initramfs (no `root=`);
 the daemon loads `/rootfs.ext2` from that initramfs. The ADAS role uses
 `root=/dev/vda`. There is no systemd. If the command line contains
 `root=/dev/vda` (or `murus.root=/dev/vda`) and `/dev/vda` is present, `/init`
@@ -162,9 +179,10 @@ guests/scripts/verify-artifacts.py
 ```
 
 It checks the arm64 Image magic at 0x38, the embedded initramfs bytes, the
-cpio contents (`/init` with both role markers, `/bin/busybox`, `/bin/sh`
-symlink, `/usr/bin/murus-service` at mode 0755 matching the service binary,
-`/rootfs.ext2` matching rootfs.ext2), that BusyBox and `murus-service` are
+cpio contents (`/init` with both role markers and the ADAS probe/test hooks,
+`/bin/busybox`, `/bin/sh` symlink, `/usr/bin/murus-service` and
+`/usr/bin/vsock-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
+matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
 statically linked AArch64 ET_EXECs with no `PT_INTERP`, the ext2 superblock
 magic 0xef53 and label, and the Murus wrapper magic/kind/CRC/offsets. The
 tracked `artifacts.lock` and untracked `tarball/m3/SHA256SUMS` must match.
@@ -199,9 +217,10 @@ the untracked `tarball/m3/SHA256SUMS`). The M3 build produces:
 | `guest-linux.img` | `Image` wrapped in the 64-byte Murus image header (kind 3) |
 | `initramfs.cpio.gz` | common initramfs (also embedded in `Image`; includes `/usr/bin/murus-service` and `/rootfs.ext2`) |
 | `busybox` | static aarch64 BusyBox 1.36.1 |
-| `murus-service` | static aarch64 service-VM virtio backend daemon |
-| `rootfs.ext2` | ext2 rootfs image for virtio-blk (includes the daemon) |
-| `SHA256SUMS` | `sha256sum`-compatible sums for the six artifacts |
+| `murus-service` | static aarch64 service-VM virtio backend daemon (blk/net/vsock) |
+| `vsock-test` | static aarch64 AF_VSOCK smoke test (CID 2 port 1234) |
+| `rootfs.ext2` | ext2 rootfs image for virtio-blk (includes daemon and test) |
+| `SHA256SUMS` | `sha256sum`-compatible sums for the seven artifacts |
 
 The lock records the SHA-256 of the kernel and BusyBox upstream tarballs, the
 checked-in defconfig and BusyBox config, the service daemon source, plus each

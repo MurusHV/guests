@@ -8,10 +8,11 @@ Checks performed on every run:
     exact initramfs.cpio.gz payload (the embedded-initramfs contract);
   * the initramfs is a gzip newc cpio containing /init, /bin/busybox, the
     BusyBox applet symlinks, /usr/bin/murus-service (0755, matching the
-    service backend artifact) and /rootfs.ext2 (matching rootfs.ext2), and
-    /init carries both role tags;
-  * busybox and murus-service are statically linked aarch64 ELFs (no
-    PT_INTERP);
+    service backend artifact), /usr/bin/vsock-test (0755, matching the test
+    artifact) and /rootfs.ext2 (matching rootfs.ext2), and /init carries the
+    role tags plus the ADAS probe/test hooks;
+  * busybox, murus-service and vsock-test are statically linked aarch64 ELFs
+    (no PT_INTERP);
   * rootfs.ext2 has an ext2 superblock and the expected label;
   * guest-linux.img is a Murus image (kind 3) whose payload is Image and whose
     IEEE CRC-32 is correct.
@@ -35,7 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", REPO_ROOT.parent)).resolve()
 DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "m3"
 LOCK_PATH = REPO_ROOT / "artifacts.lock"
-ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "rootfs.ext2"]
+ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "rootfs.ext2"]
 SUMS = "SHA256SUMS"
 ARM64_IMAGE_MAGIC = 0x644D5241
 EXT2_MAGIC = 0xEF53
@@ -135,6 +136,9 @@ def describe(out_dir: Path) -> dict:
     for marker in (b"[adas] linux booted", b"[service] linux booted"):
         if marker not in init_data:
             raise SystemExit(f"initramfs: /init missing marker {marker!r}")
+    for marker in (b"virtio-mmio probe", b"run_adas_tests"):
+        if marker not in init_data:
+            raise SystemExit(f"initramfs: /init missing ADAS hook {marker!r}")
     if "dev/console" not in entries or not stat.S_ISCHR(entries["dev/console"][0]):
         raise SystemExit("initramfs: /dev/console character device missing")
     if "bin/busybox" not in entries:
@@ -153,6 +157,14 @@ def describe(out_dir: Path) -> dict:
         raise SystemExit(f"initramfs: /usr/bin/murus-service mode is {service_mode & 0o777:o}, expected 755")
     if service_entry != service_data:
         raise SystemExit("initramfs: /usr/bin/murus-service differs from the murus-service artifact")
+    test_data = (out_dir / "vsock-test").read_bytes()
+    if "usr/bin/vsock-test" not in entries:
+        raise SystemExit("initramfs: /usr/bin/vsock-test missing")
+    test_mode, test_entry = entries["usr/bin/vsock-test"]
+    if not stat.S_ISREG(test_mode) or (test_mode & 0o777) != 0o755:
+        raise SystemExit(f"initramfs: /usr/bin/vsock-test mode is {test_mode & 0o777:o}, expected 755")
+    if test_entry != test_data:
+        raise SystemExit("initramfs: /usr/bin/vsock-test differs from the vsock-test artifact")
     busybox_data = (out_dir / "busybox").read_bytes()
     if sha256_bytes(entries["bin/busybox"][1]) != sha256_bytes(busybox_data):
         raise SystemExit("initramfs: /bin/busybox differs from the busybox artifact")
@@ -203,6 +215,7 @@ def describe(out_dir: Path) -> dict:
     })
     result["busybox"] = file_meta("busybox", busybox_data, check_elf(out_dir / "busybox"))
     result["murus-service"] = file_meta("murus-service", service_data, check_elf(out_dir / "murus-service"))
+    result["vsock-test"] = file_meta("vsock-test", test_data, check_elf(out_dir / "vsock-test"))
     result["rootfs.ext2"] = file_meta("rootfs.ext2", rootfs_data, parse_ext2(out_dir / "rootfs.ext2"))
     return result
 
@@ -296,7 +309,7 @@ def main() -> int:
         print("verify-artifacts: artifacts.lock and SHA256SUMS match the artifacts")
     for name in ARTIFACTS:
         print(f"verify-artifacts: {name:20s} {meta[name]['size']:>10} bytes  {meta[name]['sha256']}")
-    print("verify-artifacts: Image magic/text_offset, embedded initramfs, BusyBox and murus-service static ELFs, ext2 superblock and Murus wrapper OK")
+    print("verify-artifacts: Image magic/text_offset, embedded initramfs, BusyBox/murus-service/vsock-test static ELFs, ext2 superblock and Murus wrapper OK")
     return 0
 
 

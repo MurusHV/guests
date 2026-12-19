@@ -4,7 +4,8 @@
 #
 # Assemble the common guest initramfs: static BusyBox, the role-aware /init,
 # applet symlinks, basic device nodes, the service-VM /usr overlay, the
-# service-VM backend binary and a copy of rootfs.ext2 at the initramfs root.
+# service-VM backend binary, the guest vsock test and a copy of rootfs.ext2 at
+# the initramfs root.
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -16,6 +17,7 @@ BUSYBOX=${BUSYBOX:-$OUT_DIR/busybox}
 INIT=${INIT:-$REPO_ROOT/rootfs/init}
 SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
 ROOTFS_IMAGE=${ROOTFS_IMAGE:-$OUT_DIR/rootfs.ext2}
+TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
 OUT=${OUT:-$OUT_DIR/initramfs.cpio.gz}
 PYTHON=${PYTHON:-python3}
 export PYTHONDONTWRITEBYTECODE=1
@@ -27,6 +29,7 @@ while [ "$#" -gt 0 ]; do
         --init) INIT=$2; shift 2 ;;
         --service-binary) SERVICE_BINARY=$2; shift 2 ;;
         --rootfs) ROOTFS_IMAGE=$2; shift 2 ;;
+        --test-binary) TEST_BINARY=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
         --without-service-overlay) include_service=0; shift ;;
         -h|--help)
@@ -54,6 +57,11 @@ if [ ! -f "$ROOTFS_IMAGE" ]; then
     echo "  run scripts/build-rootfs.sh first, or pass --rootfs FILE" >&2
     exit 1
 fi
+if [ ! -f "$TEST_BINARY" ]; then
+    echo "build-initramfs: guest test binary not found at $TEST_BINARY" >&2
+    echo "  build it with scripts/build-tests.sh or pass --test-binary FILE" >&2
+    exit 1
+fi
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
     echo "build-initramfs: $PYTHON not found" >&2
     exit 1
@@ -74,7 +82,7 @@ install -m 0755 "$INIT" "$ROOTFS/init"
 # static BusyBox binary; these symlinks cover init and useful diagnostics.
 for applet in sh ash mount umount sleep cat echo ls mkdir rm ln mdev dmesg \
               ip ifconfig udhcpc route poweroff reboot halt ps free uname \
-              hostname date id switch_root; do
+              hostname date id switch_root ping timeout devmem mknod; do
     ln -sf busybox "$ROOTFS/bin/$applet"
 done
 
@@ -88,6 +96,7 @@ fi
 # The service role runs from the initramfs, so both the backend daemon and the
 # rootfs image it maps as a 64 MiB RAM disk must be present in the initramfs.
 install -m 0755 "$SERVICE_BINARY" "$ROOTFS/usr/bin/murus-service"
+install -m 0755 "$TEST_BINARY" "$ROOTFS/usr/bin/vsock-test"
 install -m 0644 "$ROOTFS_IMAGE" "$ROOTFS/rootfs.ext2"
 
 # The kernel mounts devtmpfs, but pre-create the console and a few standard
