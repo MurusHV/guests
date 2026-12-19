@@ -1,0 +1,10 @@
+version = 1
+SPDX-PackageName = "guests"
+SPDX-PackageSupplier = "Murus contributors <https://github.com/MurusHV/guests>"
+SPDX-PackageDownloadLocation = "https://github.com/MurusHV/guests"
+
+[[annotations]]
+path = "LICENSE"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Murus contributors"
+SPDX-License-Identifier = "Apache-2.0"
