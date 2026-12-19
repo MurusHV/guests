@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Murus contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Linux 6.18.68 mainline LTS guest-kernel tarball provenance.
+# Model: tarball + SHA-256 + upstream tag (no kernel fork repository).
+#
+# Upstream URL: https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.18.68.tar.xz
+# Mirror URL:   https://mirrors.tuna.tsinghua.edu.cn/kernel/v6.x/linux-6.18.68.tar.xz
+# Upstream tag: v6.18.68
+# Release:      Linux 6.18.68, mainline LTS (6.18 series)
+# Retrieved:    2026-12-16
+# Verified:     2026-12-19
+#
+# Format below is compatible with sha256sum -c after copying the tarball into
+# this directory (or verify with scripts/fetch-kernel.sh).
+#
+9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b  linux-6.18.68.tar.xz

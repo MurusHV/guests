@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Murus contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Assemble the common guest initramfs: static BusyBox, the role-aware /init,
+# applet symlinks, basic device nodes, the service-VM /usr overlay, the
+# service-VM backend binary and a copy of rootfs.ext2 at the initramfs root.
+set -euo pipefail
+
+SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
+WORKSPACE_ROOT=${WORKSPACE_ROOT:-$(CDPATH= cd -- "$REPO_ROOT/.." && pwd)}
+OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/m3}
+SERVICE_VM_DIR=${SERVICE_VM_DIR:-$WORKSPACE_ROOT/service-vm}
+BUSYBOX=${BUSYBOX:-$OUT_DIR/busybox}
+INIT=${INIT:-$REPO_ROOT/rootfs/init}
+SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
+ROOTFS_IMAGE=${ROOTFS_IMAGE:-$OUT_DIR/rootfs.ext2}
+OUT=${OUT:-$OUT_DIR/initramfs.cpio.gz}
+PYTHON=${PYTHON:-python3}
+export PYTHONDONTWRITEBYTECODE=1
+
+include_service=1
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --busybox) BUSYBOX=$2; shift 2 ;;
+        --init) INIT=$2; shift 2 ;;
+        --service-binary) SERVICE_BINARY=$2; shift 2 ;;
+        --rootfs) ROOTFS_IMAGE=$2; shift 2 ;;
+        --out) OUT=$2; shift 2 ;;
+        --without-service-overlay) include_service=0; shift ;;
+        -h|--help)
+            sed -n '2,12p' "$0"; exit 0 ;;
+        *) echo "build-initramfs: unknown argument: $1" >&2; exit 2 ;;
+    esac
+done
+
+if [ ! -f "$BUSYBOX" ]; then
+    echo "build-initramfs: static BusyBox not found at $BUSYBOX" >&2
+    echo "  build it with service-vm/scripts/build-busybox.sh or pass --busybox FILE" >&2
+    exit 1
+fi
+if [ ! -f "$INIT" ]; then
+    echo "build-initramfs: init not found at $INIT" >&2
+    exit 1
+fi
+if [ ! -f "$SERVICE_BINARY" ]; then
+    echo "build-initramfs: service backend not found at $SERVICE_BINARY" >&2
+    echo "  build service-vm/daemon/murus-service.c or pass --service-binary FILE" >&2
+    exit 1
+fi
+if [ ! -f "$ROOTFS_IMAGE" ]; then
+    echo "build-initramfs: rootfs image not found at $ROOTFS_IMAGE" >&2
+    echo "  run scripts/build-rootfs.sh first, or pass --rootfs FILE" >&2
+    exit 1
+fi
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "build-initramfs: $PYTHON not found" >&2
+    exit 1
+fi
+
+ROOTFS=$(mktemp -d "${TMPDIR:-/tmp}/murus-initramfs.XXXXXX")
+cleanup() { rm -rf "$ROOTFS"; }
+trap cleanup EXIT INT TERM
+
+mkdir -p "$ROOTFS"/bin "$ROOTFS"/sbin "$ROOTFS"/proc "$ROOTFS"/sys \
+         "$ROOTFS"/dev "$ROOTFS"/tmp "$ROOTFS"/mnt "$ROOTFS"/run \
+         "$ROOTFS"/usr/bin "$ROOTFS"/usr/sbin
+
+install -m 0755 "$BUSYBOX" "$ROOTFS/bin/busybox"
+install -m 0755 "$INIT" "$ROOTFS/init"
+
+# Applets reachable through argv[0]. The full applet table is inside the one
+# static BusyBox binary; these symlinks cover init and useful diagnostics.
+for applet in sh ash mount umount sleep cat echo ls mkdir rm ln mdev dmesg \
+              ip ifconfig udhcpc route poweroff reboot halt ps free uname \
+              hostname date id switch_root; do
+    ln -sf busybox "$ROOTFS/bin/$applet"
+done
+
+# The common Image uses guests/rootfs/init. Only the service VM's /usr tree
+# is overlaid; its service-only /init is intentionally not copied over the
+# common init.
+if [ "$include_service" -eq 1 ] && [ -d "$SERVICE_VM_DIR/rootfs/usr" ]; then
+    cp -R "$SERVICE_VM_DIR/rootfs/usr/." "$ROOTFS/usr/"
+fi
+
+# The service role runs from the initramfs, so both the backend daemon and the
+# rootfs image it maps as a 64 MiB RAM disk must be present in the initramfs.
+install -m 0755 "$SERVICE_BINARY" "$ROOTFS/usr/bin/murus-service"
+install -m 0644 "$ROOTFS_IMAGE" "$ROOTFS/rootfs.ext2"
+
+# The kernel mounts devtmpfs, but pre-create the console and a few standard
+# nodes as well so early init and a failed devtmpfs mount still have a console.
+# 204:64 is the arm64 PL011 ttyAMA0 major/minor.
+"$PYTHON" "$REPO_ROOT/scripts/mkcpio.py" "$ROOTFS" "$OUT" \
+    --dev dev/console:5:1:600 \
+    --dev dev/null:1:3:666 \
+    --dev dev/zero:1:5:666 \
+    --dev dev/ttyAMA0:204:64:660
+
+sha256_file() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    else
+        shasum -a 256 "$1" | awk '{print $1}'
+    fi
+}
+echo "build-initramfs: $OUT"
+echo "build-initramfs: size $(wc -c < "$OUT") bytes sha256 $(sha256_file "$OUT")"

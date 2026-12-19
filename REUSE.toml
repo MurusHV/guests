@@ -8,3 +8,9 @@ path = "LICENSE"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Murus contributors"
 SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "artifacts.lock"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Murus contributors"
+SPDX-License-Identifier = "Apache-2.0"

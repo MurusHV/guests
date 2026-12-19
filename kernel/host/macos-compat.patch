@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Murus contributors
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Host-only build compatibility fixes for building Linux 6.18.68 on macOS.
+# This does not modify ARM64 target code. Apply with "patch -p1" from the
+# kernel source root. Linux hosts do not need this patch.
+--- a/scripts/mod/file2alias.c
++++ b/scripts/mod/file2alias.c
+@@ -109,7 +109,14 @@
+ 
+ typedef struct {
+ 	__u8 b[16];
+-} uuid_t;
++} kernel_uuid_t;
++
++#ifdef __APPLE__
++/* macOS <unistd.h> already typedefs uuid_t to an unsigned char[16]. */
++#define uuid_t kernel_uuid_t
++#else
++typedef kernel_uuid_t uuid_t;
++#endif
+ 
+ #define	UUID_STRING_LEN		36
+ 
+--- a/scripts/mod/modpost.c
++++ b/scripts/mod/modpost.c
+@@ -28,6 +28,15 @@
+ #include "modpost.h"
+ #include "../../include/linux/license.h"
+ 
++#ifdef __APPLE__
++static char *kernel_strchrnul(const char *s, int c)
++{
++	char *p = strchr(s, c);
++	return p ? p : (char *)s + strlen(s);
++}
++#define strchrnul(s, c) kernel_strchrnul(s, c)
++#endif
++
+ #define MODULE_NS_PREFIX "module:"
+ 
+ static bool module_enabled;
+--- a/usr/gen_init_cpio.c
++++ b/usr/gen_init_cpio.c
+@@ -14,6 +14,14 @@
+ #include <ctype.h>
+ #include <limits.h>
+ 
++#ifdef __APPLE__
++#ifndef O_LARGEFILE
++#define O_LARGEFILE 0
++#endif
++/* macOS has no copy_file_range(); use the existing read/write fallback. */
++#define copy_file_range(...) (-1)
++#endif
++
+ /*
+  * Original work by Jeff Garzik
+  *

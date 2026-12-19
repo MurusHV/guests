@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "description": "M3 guest build artifacts; paths are relative to the Hypervisor workspace root.",
+  "kernel": {
+    "version": "6.18.68",
+    "tarball_sha256": "9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b",
+    "upstream_tag": "v6.18.68",
+    "defconfig_sha256": "63fa63f38239907c914f3ff843a2a21aa5a8c9951d596ed2a5ba15b055b9002e",
+    "initramfs_embedded": true
+  },
+  "busybox": {
+    "version": "1.36.1",
+    "tarball_sha256": "b8cc24c9574d809e7279c3be349795c5d5ceb6fdf19ca709f80cde50e47de314",
+    "upstream_tag": "1_36_1",
+    "config_sha256": "ff845eaa16a5048e32e845af90e0e1149353ebbd6f07e033f1386c4e7aeaaa67",
+    "static": true
+  },
+  "service": {
+    "source": "service-vm/daemon/murus-service.c",
+    "source_sha256": "73be3406afe11ac14998a7b5b0906f8ff38bb032d9759539bb8396717b1b8bde",
+    "static": true
+  },
+  "artifacts": [
+    {
+      "name": "Image",
+      "path": "tarball/m3/Image",
+      "size": 11003912,
+      "sha256": "7ba4398ec270e5c70d9b342de21cbdb580f72c48ad714180edf7d3829c3b3695",
+      "format": "arm64-linux-Image",
+      "arm64_magic": "0x644d5241",
+      "text_offset": 0,
+      "initramfs_embedded": true
+    },
+    {
+      "name": "guest-linux.img",
+      "path": "tarball/m3/guest-linux.img",
+      "size": 11003976,
+      "sha256": "8acf9312e41d74a76d225e26cff26647271bb679d8bb919669356054f032871e",
+      "format": "murus-image",
+      "image_kind": 3,
+      "payload_size": 11003912,
+      "payload_crc32": "0x73cac9db",
+      "load_offset": 0,
+      "entry_offset": 0
+    },
+    {
+      "name": "initramfs.cpio.gz",
+      "path": "tarball/m3/initramfs.cpio.gz",
+      "size": 2887274,
+      "sha256": "29166a792d9cd92e75803492999a52ee31d0ee0d0cab5ca874708c6013b5812e",
+      "format": "gzip-newc-cpio",
+      "uncompressed_size": 5499480,
+      "entry_count": 48
+    },
+    {
+      "name": "busybox",
+      "path": "tarball/m3/busybox",
+      "size": 2041128,
+      "sha256": "4eecaaa80925ed9891c51939c7b2d536f15955e512fb6219139dc1104e523aa0",
+      "format": "static-aarch64-elf",
+      "elf_machine": "aarch64",
+      "et_exec": true,
+      "pt_interp": false
+    },
+    {
+      "name": "murus-service",
+      "path": "tarball/m3/murus-service",
+      "size": 598584,
+      "sha256": "123caa43d99f94ad6a0cf85e91b89d56c75e6ea2d3a4cbc92e70ad6e582fdcd5",
+      "format": "static-aarch64-elf",
+      "elf_machine": "aarch64",
+      "et_exec": true,
+      "pt_interp": false
+    },
+    {
+      "name": "rootfs.ext2",
+      "path": "tarball/m3/rootfs.ext2",
+      "size": 2850816,
+      "sha256": "c962eb686b6593e39d5c9a918819bd7d4e9d6fd271bea34b00be1d4fbcaf3ab9",
+      "format": "ext2",
+      "block_size": 4096,
+      "blocks": 696,
+      "free_blocks": 23,
+      "inodes": 128,
+      "label": "murus-rootfs"
+    },
+    {
+      "name": "SHA256SUMS",
+      "path": "tarball/m3/SHA256SUMS",
+      "size": 470,
+      "sha256": "13bbbcbbf737930c24ebae9151e9e690674bfb7352d80f80f036dbe29b295993",
+      "format": "sha256sum"
+    }
+  ],
+  "sha256sums": "tarball/m3/SHA256SUMS"
+}
