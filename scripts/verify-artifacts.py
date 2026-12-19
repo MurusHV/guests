@@ -10,7 +10,7 @@ Checks performed on every run:
     BusyBox applet symlinks, /usr/bin/murus-service (0755, matching the
     service backend artifact), /usr/bin/vsock-test (0755, matching the test
     artifact) and /rootfs.ext2 (matching rootfs.ext2), and /init carries the
-    role tags plus the ADAS probe/test hooks;
+    role tags plus the ADAS test hook;
   * busybox, murus-service and vsock-test are statically linked aarch64 ELFs
     (no PT_INTERP);
   * rootfs.ext2 has an ext2 superblock and the expected label;
@@ -136,9 +136,8 @@ def describe(out_dir: Path) -> dict:
     for marker in (b"[adas] linux booted", b"[service] linux booted"):
         if marker not in init_data:
             raise SystemExit(f"initramfs: /init missing marker {marker!r}")
-    for marker in (b"virtio-mmio probe", b"run_adas_tests"):
-        if marker not in init_data:
-            raise SystemExit(f"initramfs: /init missing ADAS hook {marker!r}")
+    if b"run_adas_tests" not in init_data:
+        raise SystemExit("initramfs: /init missing ADAS test hook")
     if "dev/console" not in entries or not stat.S_ISCHR(entries["dev/console"][0]):
         raise SystemExit("initramfs: /dev/console character device missing")
     if "bin/busybox" not in entries:

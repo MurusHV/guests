@@ -151,12 +151,8 @@ sleeps forever. The ADAS role runs two boot-time smoke tests after
 `switch_root`: it configures `eth0` with `10.0.2.15/24`, pings the internal
 peer `10.0.2.2`, and runs `/usr/bin/vsock-test`, logging
 `[adas] net test: PASS|FAIL` and `[adas] vsock test: PASS|FAIL` (the test
-itself prints `vsock ok` on success). Before `switch_root`, a temporary ADAS
-diagnostic (skipped once the ext2 rootfs marker exists) reads the three
-virtio-mmio register pages at `0xb000000`, `0xb001000` and `0xb002000` with
-`devmem` (magic/version/device ID) and lists
-`/sys/bus/platform/devices/*virtio*` and `/sys/bus/virtio/devices`; all lines
-are tagged `[adas]`. The service role runs from the initramfs (no `root=`);
+itself prints `vsock ok` on success). The service role runs from the
+initramfs (no `root=`);
 the daemon loads `/rootfs.ext2` from that initramfs. The ADAS role uses
 `root=/dev/vda`. There is no systemd. If the command line contains
 `root=/dev/vda` (or `murus.root=/dev/vda`) and `/dev/vda` is present, `/init`
@@ -179,7 +175,7 @@ guests/scripts/verify-artifacts.py
 ```
 
 It checks the arm64 Image magic at 0x38, the embedded initramfs bytes, the
-cpio contents (`/init` with both role markers and the ADAS probe/test hooks,
+cpio contents (`/init` with both role markers and the ADAS test hook,
 `/bin/busybox`, `/bin/sh` symlink, `/usr/bin/murus-service` and
 `/usr/bin/vsock-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
 matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
