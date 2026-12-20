@@ -3,6 +3,23 @@
 
 # Murus guests
 
+## Workspace checkout
+
+The complete Phase 1 workspace (six repositories) is described by the
+[`manifest`](https://github.com/MurusHV/manifest) repository. From a clean
+directory:
+
+```sh
+repo init -u https://gitee.com/murus/manifest.git -b develop
+repo sync -j4
+```
+
+This repository is checked out as the sibling `guests/` of `murus/`; the
+workspace build order and toolchain requirements are documented in
+[`manifest/README.md`](https://github.com/MurusHV/manifest/blob/develop/README.md)
+and `murus/doc/toolchain-setup.md`.
+
+
 Build chain and image inputs for the Linux guests of the Murus hypervisor.
 The Linux kernel is consumed as an upstream 6.18.68 tarball (no fork
 repository); the guest kernel, common initramfs, service/ext2 rootfs and image
@@ -15,7 +32,7 @@ backend daemon source live in the sibling `service-vm` repository.
 kernel/
   linux-6.18.68.sha256   pinned upstream tarball URL, tag and SHA-256
   murus-defconfig        arm64 guest profile (common Image for ADAS + service)
-  patches/               numbered target patch queue (empty in M3)
+  patches/               numbered target patch queue (Murus IPC platform driver)
   host/macos-compat.patch  host-tool-only build fixes for macOS (not target code)
 rootfs/init              common role-aware /init (ADAS and service VMs)
 tests/vsock-echo.c       static AF_VSOCK smoke test (CID 2 port 1234, "ping")
@@ -133,8 +150,9 @@ checks every required option in the resolved `.config`. The kernel Makefile
 consumes a gzipped cpio directly, so the embedded data is byte-identical to
 `tarball/m3/initramfs.cpio.gz`; no separate initrd is needed at boot.
 
-Target patch queue `kernel/patches/` is currently empty (only `README.md`
-documents the `<NNNN>-<name>.patch` naming/order). The host-only
+Target patch queue `kernel/patches/` carries the Murus Linux IPC platform driver
+(`0001-murus-ipc.patch`, built-in as `CONFIG_MURUS_IPC=y`). The `<NNNN>-<name>.patch`
+naming/order contract lives in `kernel/patches/README.md`. The host-only
 `kernel/host/macos-compat.patch` is applied separately on Darwin and is not
 part of the target queue.
 
@@ -182,8 +200,8 @@ guests/scripts/verify-artifacts.py
 
 It checks the arm64 Image magic at 0x38, the embedded initramfs bytes, the
 cpio contents (`/init` with both role markers and the ADAS test hook,
-`/bin/busybox`, `/bin/sh` symlink, `/usr/bin/murus-service` and
-`/usr/bin/vsock-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
+`/bin/busybox`, `/bin/sh` symlink, `/usr/bin/murus-service`,
+`/usr/bin/vsock-test` and `/usr/bin/murus-ipc-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
 matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
 statically linked AArch64 ET_EXECs with no `PT_INTERP`, the ext2 superblock
 magic 0xef53 and label, and the Murus wrapper magic/kind/CRC/offsets. The
@@ -208,6 +226,20 @@ qemu-system-aarch64 -M virt,gic-version=3 -cpu cortex-a72 -m 256M -nographic \
   -append "console=ttyAMA0 root=/dev/vda rw murus.role=service"
 ```
 
+## Linux IPC driver
+
+`kernel/driver/murus-ipc.c` is a built-in platform driver for Murus universal
+IPC endpoints. The host-generated DTB describes each endpoint with
+`compatible = "murus,ipc"`, an 8 KiB `reg` window, `murus,channel-id`,
+`murus,role` (`sender`/`receiver`) and, for receivers, the virtual GIC SPI.
+The driver exposes `/dev/murus-ipcN`; senders write the shared ring and issue
+the `HVC #4` doorbell through an ioctl, receivers wait for the injected IRQ and
+acknowledge via ioctl. The ABI header is `include/linux/murus_ipc.h`; the
+static test program is `tests/murus-ipc-test.c`. With
+`murus.ipc_test=1` in the kernel command line, `/init` runs that test on both
+the ADAS sender and service receiver; `murus`'s `make test-ipc-linux` drives
+the hypervisor-side end-to-end check.
+
 ## Artifacts
 
 The canonical names are recorded in `guests/artifacts.lock` (and mirrored in
@@ -221,8 +253,9 @@ the untracked `tarball/m3/SHA256SUMS`). The M3 build produces:
 | `busybox` | static aarch64 BusyBox 1.36.1 |
 | `murus-service` | static aarch64 service-VM virtio backend daemon (blk/net/vsock) |
 | `vsock-test` | static aarch64 AF_VSOCK smoke test (CID 2 port 1234) |
+| `murus-ipc-test` | static aarch64 Linux IPC sender/receiver smoke test (`/dev/murus-ipcN`) |
 | `rootfs.ext2` | ext2 rootfs image for virtio-blk (includes daemon and test) |
-| `SHA256SUMS` | `sha256sum`-compatible sums for the seven artifacts |
+| `SHA256SUMS` | `sha256sum`-compatible sums for the eight artifacts |
 
 The lock records the SHA-256 of the kernel and BusyBox upstream tarballs, the
 checked-in defconfig and BusyBox config, the service daemon source, plus each

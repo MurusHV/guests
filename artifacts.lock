@@ -5,7 +5,7 @@
     "version": "6.18.68",
     "tarball_sha256": "9d7f704852de64d324b3583de3c639762895dfb4a00ef788a7109ac6591e340b",
     "upstream_tag": "v6.18.68",
-    "defconfig_sha256": "8a4937b49f47d96fbcb7ffed3f6cd573f4d85da2be4111128f979c77822df422",
+    "defconfig_sha256": "c2406b26a23cec629ff562198acd1871bd9d6d8cc431559f0bd9f542e5e1a4fb",
     "initramfs_embedded": true
   },
   "busybox": {
@@ -25,7 +25,7 @@
       "name": "Image",
       "path": "tarball/m3/Image",
       "size": 9760776,
-      "sha256": "137565a40666701c8094155356201f762386876f9b4d1321886d0ae2e59b2a9d",
+      "sha256": "d0c5bd6509b067c6fb2092aeb637a74bf76c4d7f3e73318b705e4b3066fef6d0",
       "format": "arm64-linux-Image",
       "arm64_magic": "0x644d5241",
       "text_offset": 0,
@@ -35,22 +35,22 @@
       "name": "guest-linux.img",
       "path": "tarball/m3/guest-linux.img",
       "size": 9760840,
-      "sha256": "2bb76f3b270812ec6f0733173fab7a7d422a90372c1ae7963cf52adc3a053fff",
+      "sha256": "4786e4965896c9f0ea608078bc3cea7fd464a665a8da8305b6b17f40e90948a4",
       "format": "murus-image",
       "image_kind": 3,
       "payload_size": 9760776,
-      "payload_crc32": "0x9aa5e0f5",
+      "payload_crc32": "0x9f19cf32",
       "load_offset": 0,
       "entry_offset": 0
     },
     {
       "name": "initramfs.cpio.gz",
       "path": "tarball/m3/initramfs.cpio.gz",
-      "size": 1569975,
-      "sha256": "46ebd1faeb219f8c045100ad42ae02411e64a90c863f716894fb5e2db655256e",
+      "size": 1608175,
+      "sha256": "a13d21c1ea8a221ae36838c8cc248b917eea1af46c9523e7a768f801aeac5930",
       "format": "gzip-newc-cpio",
-      "uncompressed_size": 3098448,
-      "entry_count": 53
+      "uncompressed_size": 3265188,
+      "entry_count": 54
     },
     {
       "name": "busybox",
@@ -83,22 +83,32 @@
       "pt_interp": false
     },
     {
+      "name": "murus-ipc-test",
+      "path": "tarball/m3/murus-ipc-test",
+      "size": 67264,
+      "sha256": "736b74f6d9203a49c4712337f20ef116dfec0012527eeccdd48fc61933f830d9",
+      "format": "static-aarch64-elf",
+      "elf_machine": "aarch64",
+      "et_exec": true,
+      "pt_interp": false
+    },
+    {
       "name": "rootfs.ext2",
       "path": "tarball/m3/rootfs.ext2",
-      "size": 1638400,
-      "sha256": "2681f5b549639d82376810410d5b091b4f899b81ad6fb8f1a7fb6ab2e3845b1b",
+      "size": 1736704,
+      "sha256": "708cd56ac2e5e1aafe4386d8767e69821d964de70426462d7c894b0effdbb490",
       "format": "ext2",
       "block_size": 4096,
-      "blocks": 400,
-      "free_blocks": 16,
+      "blocks": 424,
+      "free_blocks": 22,
       "inodes": 128,
       "label": "murus-rootfs"
     },
     {
       "name": "SHA256SUMS",
       "path": "tarball/m3/SHA256SUMS",
-      "size": 547,
-      "sha256": "05a5b8e4347d1f0442a2272bf6560bd7ae4e0c099c6ec0342505467e03b0a49a",
+      "size": 628,
+      "sha256": "147b73a5574da783022452ce7386e036b63214294036ec047203a574a7458a56",
       "format": "sha256sum"
     }
   ],

@@ -151,3 +151,5 @@ CONFIG_TMPFS=y
 
 # M4 host net backend: AF_PACKET raw socket
 CONFIG_PACKET=y
+
+CONFIG_MURUS_IPC=y

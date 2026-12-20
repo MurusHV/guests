@@ -5,7 +5,7 @@
 # Build the arm64 guest Image for Linux 6.18.68 with kernel/murus-defconfig and
 # embed the packaged initramfs via CONFIG_INITRAMFS_SOURCE. No kernel git
 # repository is used: the tarball is verified against the tracked SHA-256 and
-# the target patch queue (currently empty) is applied in order.
+# the tracked target patch queue is applied in order.
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -158,7 +158,8 @@ for option in \
     CONFIG_VIRTIO CONFIG_VIRTIO_MMIO CONFIG_VIRTIO_BLK CONFIG_VIRTIO_NET \
     CONFIG_VSOCKETS CONFIG_VIRTIO_VSOCKETS CONFIG_DEVTMPFS CONFIG_DEVTMPFS_MOUNT \
     CONFIG_BLK_DEV_INITRD CONFIG_RD_GZIP CONFIG_TMPFS CONFIG_PROC_FS \
-    CONFIG_SYSFS CONFIG_NET CONFIG_UNIX CONFIG_INET CONFIG_PRINTK CONFIG_DEVMEM; do
+    CONFIG_SYSFS CONFIG_NET CONFIG_UNIX CONFIG_INET CONFIG_PRINTK CONFIG_DEVMEM \
+    CONFIG_MURUS_IPC; do
     if ! grep -q "^$option=y" "$KERNEL_SRC/.config"; then
         echo "build-kernel: required option $option is not enabled" >&2
         exit 1

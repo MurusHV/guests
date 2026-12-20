@@ -29,7 +29,8 @@ KERNEL_SRC=${KERNEL_SRC:-$BUILD_DIR/linux-6.18.68}
 PYTHON=${PYTHON:-python3}
 SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
 TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
-export WORKSPACE_ROOT OUT_DIR SERVICE_VM_DIR BUILD_DIR KERNEL_SRC PYTHON SERVICE_BINARY TEST_BINARY
+IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
+export WORKSPACE_ROOT OUT_DIR SERVICE_VM_DIR BUILD_DIR KERNEL_SRC PYTHON SERVICE_BINARY TEST_BINARY IPC_TEST_BINARY
 export PYTHONDONTWRITEBYTECODE=1
 
 for dir in "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-unknown-linux-gnu/bin}" "${LOCAL_BIN:-$HOME/.local/bin}"; do
@@ -59,5 +60,5 @@ fi
 
 echo "build-all: artifacts in $OUT_DIR"
 ls -l "$OUT_DIR"/Image "$OUT_DIR"/guest-linux.img "$OUT_DIR"/initramfs.cpio.gz \
-      "$OUT_DIR"/busybox "$OUT_DIR"/rootfs.ext2 "$OUT_DIR"/vsock-test \
+      "$OUT_DIR"/busybox "$OUT_DIR"/rootfs.ext2 "$OUT_DIR"/vsock-test "$OUT_DIR"/murus-ipc-test \
       "$OUT_DIR"/SHA256SUMS

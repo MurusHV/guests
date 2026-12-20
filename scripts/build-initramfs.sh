@@ -18,6 +18,7 @@ INIT=${INIT:-$REPO_ROOT/rootfs/init}
 SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
 ROOTFS_IMAGE=${ROOTFS_IMAGE:-$OUT_DIR/rootfs.ext2}
 TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
+IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
 OUT=${OUT:-$OUT_DIR/initramfs.cpio.gz}
 PYTHON=${PYTHON:-python3}
 export PYTHONDONTWRITEBYTECODE=1
@@ -30,6 +31,7 @@ while [ "$#" -gt 0 ]; do
         --service-binary) SERVICE_BINARY=$2; shift 2 ;;
         --rootfs) ROOTFS_IMAGE=$2; shift 2 ;;
         --test-binary) TEST_BINARY=$2; shift 2 ;;
+        --ipc-test-binary) IPC_TEST_BINARY=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
         --without-service-overlay) include_service=0; shift ;;
         -h|--help)
@@ -60,6 +62,11 @@ fi
 if [ ! -f "$TEST_BINARY" ]; then
     echo "build-initramfs: guest test binary not found at $TEST_BINARY" >&2
     echo "  build it with scripts/build-tests.sh or pass --test-binary FILE" >&2
+    exit 1
+fi
+if [ ! -f "$IPC_TEST_BINARY" ]; then
+    echo "build-initramfs: Linux IPC test binary not found at $IPC_TEST_BINARY" >&2
+    echo "  build it with scripts/build-tests.sh or pass --ipc-test-binary FILE" >&2
     exit 1
 fi
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
@@ -97,6 +104,7 @@ fi
 # rootfs image it maps as a 64 MiB RAM disk must be present in the initramfs.
 install -m 0755 "$SERVICE_BINARY" "$ROOTFS/usr/bin/murus-service"
 install -m 0755 "$TEST_BINARY" "$ROOTFS/usr/bin/vsock-test"
+install -m 0755 "$IPC_TEST_BINARY" "$ROOTFS/usr/bin/murus-ipc-test"
 install -m 0644 "$ROOTFS_IMAGE" "$ROOTFS/rootfs.ext2"
 
 # The kernel mounts devtmpfs, but pre-create the console and a few standard

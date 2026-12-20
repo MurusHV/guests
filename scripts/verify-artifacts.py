@@ -36,7 +36,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", REPO_ROOT.parent)).resolve()
 DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "m3"
 LOCK_PATH = REPO_ROOT / "artifacts.lock"
-ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "rootfs.ext2"]
+ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "murus-ipc-test", "rootfs.ext2"]
 SUMS = "SHA256SUMS"
 ARM64_IMAGE_MAGIC = 0x644D5241
 EXT2_MAGIC = 0xEF53
@@ -164,6 +164,14 @@ def describe(out_dir: Path) -> dict:
         raise SystemExit(f"initramfs: /usr/bin/vsock-test mode is {test_mode & 0o777:o}, expected 755")
     if test_entry != test_data:
         raise SystemExit("initramfs: /usr/bin/vsock-test differs from the vsock-test artifact")
+    ipc_test_data = (out_dir / "murus-ipc-test").read_bytes()
+    if "usr/bin/murus-ipc-test" not in entries:
+        raise SystemExit("initramfs: /usr/bin/murus-ipc-test missing")
+    ipc_test_mode, ipc_test_entry = entries["usr/bin/murus-ipc-test"]
+    if not stat.S_ISREG(ipc_test_mode) or (ipc_test_mode & 0o777) != 0o755:
+        raise SystemExit(f"initramfs: /usr/bin/murus-ipc-test mode is {ipc_test_mode & 0o777:o}, expected 755")
+    if ipc_test_entry != ipc_test_data:
+        raise SystemExit("initramfs: /usr/bin/murus-ipc-test differs from the IPC test artifact")
     busybox_data = (out_dir / "busybox").read_bytes()
     if sha256_bytes(entries["bin/busybox"][1]) != sha256_bytes(busybox_data):
         raise SystemExit("initramfs: /bin/busybox differs from the busybox artifact")
@@ -215,6 +223,7 @@ def describe(out_dir: Path) -> dict:
     result["busybox"] = file_meta("busybox", busybox_data, check_elf(out_dir / "busybox"))
     result["murus-service"] = file_meta("murus-service", service_data, check_elf(out_dir / "murus-service"))
     result["vsock-test"] = file_meta("vsock-test", test_data, check_elf(out_dir / "vsock-test"))
+    result["murus-ipc-test"] = file_meta("murus-ipc-test", ipc_test_data, check_elf(out_dir / "murus-ipc-test"))
     result["rootfs.ext2"] = file_meta("rootfs.ext2", rootfs_data, parse_ext2(out_dir / "rootfs.ext2"))
     return result
 
