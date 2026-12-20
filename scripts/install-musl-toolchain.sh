@@ -61,12 +61,17 @@ mkdir -p "$ALPINE_MUSL_PREFIX" "$MUSL_WRAPPER_DIR"
 
 for f in "$ALPINE_MUSL_PREFIX/usr/lib/crt1.o" \
          "$ALPINE_MUSL_PREFIX/usr/lib/libc.a" \
-         "$ALPINE_MUSL_PREFIX/usr/include/stdio.h"; do
+         "$ALPINE_MUSL_PREFIX/usr/include/stdio.h" \
+         "$ALPINE_MUSL_PREFIX/usr/include/linux/pkt_sched.h"; do
     if [ ! -f "$f" ]; then
         echo "install-musl-toolchain: expected sysroot file missing: $f" >&2
         exit 1
     fi
 done
+if ! grep -q 'TC_CBQ_MAXPRIO' "$ALPINE_MUSL_PREFIX/usr/include/linux/pkt_sched.h"; then
+    echo "install-musl-toolchain: sysroot linux headers lack CBQ definitions" >&2
+    exit 1
+fi
 
 wrapper="$MUSL_WRAPPER_DIR/aarch64-linux-musl-gcc"
 cat > "$wrapper" <<WRAPPER

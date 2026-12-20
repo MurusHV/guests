@@ -16,7 +16,8 @@
 # SKIP_SERVICE=1; override the resulting binary with SERVICE_BINARY.
 #
 # Environment overrides: OUT_DIR, WORKSPACE_ROOT, SERVICE_VM_DIR, KERNEL_SRC,
-# JOBS, CROSS_COMPILE, SKIP_SERVICE=1, SKIP_BUSYBOX=1, SKIP_KERNEL=1.
+# JOBS, USER_CROSS_COMPILE, KERNEL_CROSS_COMPILE, SKIP_SERVICE=1,
+# SKIP_BUSYBOX=1, SKIP_KERNEL=1.
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -33,27 +34,42 @@ IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
 export WORKSPACE_ROOT OUT_DIR SERVICE_VM_DIR BUILD_DIR KERNEL_SRC PYTHON SERVICE_BINARY TEST_BINARY IPC_TEST_BINARY
 export PYTHONDONTWRITEBYTECODE=1
 
-for dir in "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-unknown-linux-gnu/bin}" "${LOCAL_BIN:-$HOME/.local/bin}"; do
+for dir in "${MUSL_BIN:-/opt/musl/bin}" "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-unknown-linux-gnu/bin}" "${LOCAL_BIN:-$HOME/.local/bin}"; do
     if [ -d "$dir" ]; then
         PATH="$dir:$PATH"
     fi
 done
 export PATH
 
+# Userland (daemon, BusyBox, test helpers) and the kernel intentionally use
+# different cross compilers. Prefer an installed musl compiler for userland;
+# the kernel stays on the glibc cross toolchain. A CI runner may expose the musl
+# wrapper through GITHUB_PATH only, so /opt/musl/bin is also checked here.
+if [ -z "${USER_CROSS_COMPILE:-}" ]; then
+    if command -v aarch64-linux-musl-gcc >/dev/null 2>&1; then
+        USER_CROSS_COMPILE=aarch64-linux-musl-
+    else
+        USER_CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-}
+    fi
+fi
+KERNEL_CROSS_COMPILE=${KERNEL_CROSS_COMPILE:-aarch64-linux-gnu-}
+export USER_CROSS_COMPILE KERNEL_CROSS_COMPILE
+echo "build-all: userland CROSS_COMPILE=$USER_CROSS_COMPILE; kernel CROSS_COMPILE=$KERNEL_CROSS_COMPILE"
+
 if [ "${SKIP_SERVICE:-0}" != "1" ]; then
-    "$SERVICE_VM_DIR/scripts/build-service.sh"
+    CROSS_COMPILE="$USER_CROSS_COMPILE" "$SERVICE_VM_DIR/scripts/build-service.sh"
 fi
 if [ "${SKIP_BUSYBOX:-0}" != "1" ]; then
-    "$SERVICE_VM_DIR/scripts/build-busybox.sh"
+    CROSS_COMPILE="$USER_CROSS_COMPILE" "$SERVICE_VM_DIR/scripts/build-busybox.sh"
 fi
-"$SCRIPT_DIR/build-tests.sh"
+CROSS_COMPILE="$USER_CROSS_COMPILE" "$SCRIPT_DIR/build-tests.sh"
 "$SCRIPT_DIR/build-rootfs.sh"
 "$SCRIPT_DIR/build-initramfs.sh"
 if [ "${SKIP_KERNEL:-0}" != "1" ]; then
     if [ ! -f "$KERNEL_SRC/Makefile" ]; then
         "$SCRIPT_DIR/fetch-kernel.sh" --extract
     fi
-    "$SCRIPT_DIR/build-kernel.sh"
+    CROSS_COMPILE="$KERNEL_CROSS_COMPILE" "$SCRIPT_DIR/build-kernel.sh"
 fi
 "$PYTHON" "$SCRIPT_DIR/wrap-image.py" "$OUT_DIR/Image" "$OUT_DIR/guest-linux.img" --kind linux
 "$PYTHON" "$SCRIPT_DIR/verify-artifacts.py" --out-dir "$OUT_DIR" --write-lock

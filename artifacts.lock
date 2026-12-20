@@ -25,7 +25,7 @@
       "name": "Image",
       "path": "tarball/m3/Image",
       "size": 9760776,
-      "sha256": "d0c5bd6509b067c6fb2092aeb637a74bf76c4d7f3e73318b705e4b3066fef6d0",
+      "sha256": "15f96569a2446e33126756c6e216a7b821a1c169c42de4973fd6f948e9ecb950",
       "format": "arm64-linux-Image",
       "arm64_magic": "0x644d5241",
       "text_offset": 0,
@@ -35,11 +35,11 @@
       "name": "guest-linux.img",
       "path": "tarball/m3/guest-linux.img",
       "size": 9760840,
-      "sha256": "4786e4965896c9f0ea608078bc3cea7fd464a665a8da8305b6b17f40e90948a4",
+      "sha256": "4f7756fac60f9ee95e5e7b84d8fff5c9ebf403d0c4cd2482e84ab35d71346ef4",
       "format": "murus-image",
       "image_kind": 3,
       "payload_size": 9760776,
-      "payload_crc32": "0x9f19cf32",
+      "payload_crc32": "0xe296ae01",
       "load_offset": 0,
       "entry_offset": 0
     },
@@ -108,7 +108,7 @@
       "name": "SHA256SUMS",
       "path": "tarball/m3/SHA256SUMS",
       "size": 628,
-      "sha256": "147b73a5574da783022452ce7386e036b63214294036ec047203a574a7458a56",
+      "sha256": "be9c0d1a6e009383397b10ac602d3b0ad0385cd4c50f63b5f05b9ffa5eebee7f",
       "format": "sha256sum"
     }
   ],

@@ -64,9 +64,14 @@ artifacts.lock           tracked names, sizes and SHA-256 of the M3 artifacts
   export PATH="$HOME/.local/aarch64-unknown-linux-gnu/bin:$HOME/.local/bin:$PATH"
   ```
 
-  For the musl userspace pass a musl `CROSS_COMPILE`, for example
-  `CROSS_COMPILE=/opt/musl/bin/aarch64-linux-musl-` (or point `PATH` at a full musl cross toolchain);
-  the build scripts prefer `aarch64-linux-musl-` when it is available.
+  `build-all.sh` keeps the two toolchains separate: userland (daemon, BusyBox,
+  test helpers) uses `USER_CROSS_COMPILE` and the kernel uses
+  `KERNEL_CROSS_COMPILE` (default `aarch64-linux-gnu-`). It automatically
+  prefers `aarch64-linux-musl-` for userland when `aarch64-linux-musl-gcc` is
+  on `PATH` or in `/opt/musl/bin`; override explicitly when needed, for
+  example `USER_CROSS_COMPILE=/opt/musl/bin/aarch64-linux-musl-`.
+  Direct `build-busybox.sh` / `build-service.sh` invocations still accept
+  `CROSS_COMPILE`.
   `~/.local/bin` contains GNU make 4.4.1 and a `sha1sum` shim on this host.
 - The pinned kernel (and BusyBox) tarballs are expected in the workspace
   `tarball/` cache. `fetch-kernel.sh` downloads them only if absent and always
