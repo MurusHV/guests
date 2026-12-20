@@ -54,7 +54,7 @@ artifacts.lock           tracked names, sizes and SHA-256 of the M3 artifacts
 
 - Linux/macOS host with GNU make 4.4.1 (some macOS `make` builds are too old),
   `tar`, `patch`, Python 3.9+ and `file`.
-- Cross toolchains: an aarch64 musl toolchain for the service-VM userspace
+- Cross toolchains: an aarch64 musl toolchain for the service-VM userspace (the `guests/scripts/install-musl-toolchain.sh` helper installs the Alpine v3.20 musl 1.2.5 sysroot and an `aarch64-linux-musl-gcc` wrapper)
   (`busybox`, `murus-service`, `vsock-test`) and an aarch64 Linux kernel
   cross-compiler. The workspace currently uses GCC 15.2 from
   `~/.local/aarch64-unknown-linux-gnu` for the kernel and an aarch64 musl
@@ -65,7 +65,7 @@ artifacts.lock           tracked names, sizes and SHA-256 of the M3 artifacts
   ```
 
   For the musl userspace pass a musl `CROSS_COMPILE`, for example
-  `CROSS_COMPILE=/opt/aarch64-linux-musl-cross/bin/aarch64-linux-musl-`;
+  `CROSS_COMPILE=/opt/musl/bin/aarch64-linux-musl-` (or point `PATH` at a full musl cross toolchain);
   the build scripts prefer `aarch64-linux-musl-` when it is available.
   `~/.local/bin` contains GNU make 4.4.1 and a `sha1sum` shim on this host.
 - The pinned kernel (and BusyBox) tarballs are expected in the workspace
