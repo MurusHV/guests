@@ -74,5 +74,14 @@ cat > "$wrapper" <<WRAPPER
 exec aarch64-linux-gnu-gcc --sysroot="$ALPINE_MUSL_PREFIX" "\$@"
 WRAPPER
 chmod 0755 "$wrapper"
+# Build systems may use the full CROSS_COMPILE prefix for binutils too. Keep
+# the musl prefix pointed at the distribution binutils while GCC carries the
+# musl sysroot.
+for tool in ar as ld nm objcopy objdump ranlib readelf size strings strip; do
+    target=$(command -v "aarch64-linux-gnu-$tool" || true)
+    if [ -n "$target" ]; then
+        ln -sf "$target" "$MUSL_WRAPPER_DIR/aarch64-linux-musl-$tool"
+    fi
+done
 "$wrapper" --version | head -n 1
 echo "install-musl-toolchain: wrapper $wrapper (sysroot $ALPINE_MUSL_PREFIX)"
