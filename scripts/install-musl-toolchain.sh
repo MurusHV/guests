@@ -77,7 +77,8 @@ wrapper="$MUSL_WRAPPER_DIR/aarch64-linux-musl-gcc"
 cat > "$wrapper" <<WRAPPER
 #!/bin/sh
 exec aarch64-linux-gnu-gcc --sysroot="$ALPINE_MUSL_PREFIX" \
-  -isystem "$ALPINE_MUSL_PREFIX/usr/include" "\$@"
+  -isystem "$ALPINE_MUSL_PREFIX/usr/include" \
+  -L"$ALPINE_MUSL_PREFIX/usr/lib" "\$@"
 WRAPPER
 chmod 0755 "$wrapper"
 # Build systems may use the full CROSS_COMPILE prefix for binutils too. Keep
