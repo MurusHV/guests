@@ -103,7 +103,15 @@ if [ "$console_shell" -eq 1 ]; then
         /usr/bin/murus-service &
     fi
     if [ -c /dev/ttyAMA0 ]; then
-        /bin/busybox setsid sh -i </dev/ttyAMA0 >/dev/ttyAMA0 2>&1 &
+        # Keep a usable debug console: busybox init-style respawn after the
+        # interactive shell exits.  setsid detaches the shell from PID 1.
+        (
+            while :; do
+                /bin/busybox setsid sh -i </dev/ttyAMA0 >/dev/ttyAMA0 2>&1
+                echo "[$role] shell exited; respawning" >/dev/ttyAMA0
+                sleep 1
+            done
+        ) &
     else
         echo "[$role] ttyAMA0 unavailable"
     fi
