@@ -60,6 +60,7 @@ role=adas
 rootdev=
 sa004_test=0
 ipc_test=0
+console_shell=0
 if [ -r /proc/cmdline ]; then
     read -r cmdline < /proc/cmdline || cmdline=
     for arg in $cmdline; do
@@ -75,6 +76,9 @@ if [ -r /proc/cmdline ]; then
                 ;;
             murus.ipc_test=1)
                 ipc_test=1
+                ;;
+            murus.console=shell)
+                console_shell=1
                 ;;
         esac
     done
@@ -92,6 +96,18 @@ if [ -n "$rootdev" ] && [ ! -e /etc/murus-rootfs ] && [ -b "$rootdev" ]; then
     umount /mnt 2>/dev/null || true
 fi
 
+if [ "$console_shell" -eq 1 ]; then
+    echo "[$role] linux booted"
+    echo "[$role] interactive console on ttyAMA0"
+    if [ "$role" = "service" ] && [ -x /usr/bin/murus-service ]; then
+        /usr/bin/murus-service &
+    fi
+    if [ -c /dev/ttyAMA0 ]; then
+        /bin/busybox setsid sh -i </dev/ttyAMA0 >/dev/ttyAMA0 2>&1 &
+    else
+        echo "[$role] ttyAMA0 unavailable"
+    fi
+else
 case "$role" in
     service)
         echo "[service] linux booted"
@@ -160,6 +176,7 @@ case "$role" in
         fi
         ;;
 esac
+fi
 
 # PID 1 must not exit. There is no systemd in this rootfs.
 while :; do
