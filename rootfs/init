@@ -104,14 +104,18 @@ if [ "$console_shell" -eq 1 ]; then
     fi
     if [ -c /dev/ttyAMA0 ]; then
         # Keep a usable debug console: busybox init-style respawn after the
-        # interactive shell exits.  setsid detaches the shell from PID 1.
-        (
-            while :; do
-                /bin/busybox setsid sh -i </dev/ttyAMA0 >/dev/ttyAMA0 2>&1
-                echo "shell exited; respawning" >/dev/ttyAMA0
-                sleep 1
-            done
-        ) &
+        # interactive shell exits.  setsid detaches the shell from PID 1 and
+        # cttyhack gives it a controlling tty so job control and tty ioctls
+        # work (otherwise an interactive shell reports "can't access tty").
+        # Run the loop in the foreground: an asynchronous subshell (`(...) &`)
+        # inherits SIGINT/SIGQUIT ignored from the non-interactive init shell,
+        # and that ignored disposition would then reach the interactive shell
+        # and its children, breaking Ctrl-C in the guest console.
+        while :; do
+            /bin/busybox setsid /bin/busybox cttyhack sh -i </dev/ttyAMA0 >/dev/ttyAMA0 2>&1
+            echo "shell exited; respawning" >/dev/ttyAMA0
+            sleep 1
+        done
     else
         echo "ttyAMA0 unavailable"
     fi
