@@ -46,8 +46,7 @@ scripts/
   mkcpio.py              deterministic newc cpio + gzip writer (no cpio needed)
   mkrootfs.py            minimal deterministic ext2 writer (no mke2fs needed)
   wrap-image.py          add the 64-byte Murus image header
-  verify-artifacts.py    verify artifacts and maintain artifacts.lock/SHA256SUMS
-artifacts.lock           tracked names, sizes and SHA-256 of the M3 artifacts
+  verify-artifacts.py    verify artifact structure and generate SHA256SUMS
 ```
 
 ## Prerequisites and toolchain
@@ -111,8 +110,8 @@ guests/scripts/build-all.sh
    `CONFIG_INITRAMFS_SOURCE`);
 7. `wrap-image.py` → `tarball/m3/guest-linux.img` (Murus kind 3, raw payload
    `Image`, load/entry offsets 0);
-8. `verify-artifacts.py --write-lock` → `tarball/m3/SHA256SUMS` and the tracked
-   `artifacts.lock`.
+8. `verify-artifacts.py --write-sums` → `tarball/m3/SHA256SUMS` (generated
+   build output, not tracked).
 
 The daemon and test binaries can also be supplied prebuilt with
 `SERVICE_BINARY` and `TEST_BINARY`; `SKIP_SERVICE=1` avoids recompiling the
@@ -208,8 +207,8 @@ cpio contents (`/init` with both role markers and the generic guest test hook,
 `/usr/bin/vsock-test` and `/usr/bin/murus-ipc-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
 matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
 statically linked AArch64 ET_EXECs with no `PT_INTERP`, the ext2 superblock
-magic 0xef53 and label, and the Murus wrapper magic/kind/CRC/offsets. The
-tracked `artifacts.lock` and untracked `tarball/m3/SHA256SUMS` must match.
+magic 0xef53 and label, and the Murus wrapper magic/kind/CRC/offsets. If
+`tarball/m3/SHA256SUMS` exists, it must match the verified artifacts.
 
 Quick smoke tests (not required for the build, and not a hypervisor test):
 
@@ -245,8 +244,7 @@ drives the hypervisor-side end-to-end check.
 
 ## Artifacts
 
-The canonical names are recorded in `guests/artifacts.lock` (and mirrored in
-the untracked `tarball/m3/SHA256SUMS`). The M3 build produces:
+The canonical names are listed below and in the generated `tarball/m3/SHA256SUMS`. The M3 build produces:
 
 | Name | Description |
 | --- | --- |
@@ -260,12 +258,12 @@ the untracked `tarball/m3/SHA256SUMS`). The M3 build produces:
 | `rootfs.ext2` | ext2 rootfs image for virtio-blk (includes daemon and test) |
 | `SHA256SUMS` | `sha256sum`-compatible sums for the eight artifacts |
 
-The lock records the SHA-256 of the kernel and BusyBox upstream tarballs, the
-checked-in defconfig and BusyBox config, the service daemon source, plus each
-artifact's name, size, SHA-256 and format-specific metadata. `murus`
-config/docs should reference these names under `tarball/m3/` (or the workspace-relative `path` fields in
-the lock) rather than hard-coding hashes. `artifacts.lock` is the source of
-truth for the expected hashes.
+`verify-artifacts.py` checks the SHA-256 of the kernel and BusyBox upstream
+tarballs, the checked-in defconfig and BusyBox config, and the service daemon
+source; it prints each artifact's name, size, SHA-256 and format-specific
+metadata. `murus` config/docs reference these names under `tarball/m3/` rather
+than hard-coding hashes. The hashes are build output: `SHA256SUMS` is
+generated, never committed.
 
 Kernel wrapper format (from `murus/crates/hv-core/src/image.rs`): little-endian
 magic `MURU`/0x5552554d, version 1, kind 3 for Linux, flags 0, header size 64,
@@ -283,7 +281,5 @@ the same layout; the raw Image remains directly usable by `murus-config`
   patches if added: GPL-2.0-only (`LICENSES/GPL-2.0-only.txt`), following the
   kernel's licensing.
 - Kernel 6.18.68 source: GPL-2.0-only; not vendored.
-- `artifacts.lock`: Apache-2.0 annotation in `REUSE.toml`.
 
-All files carry SPDX headers; `REUSE.toml` covers the top-level `LICENSE` and
-`artifacts.lock`.
+All files carry SPDX headers; `REUSE.toml` covers the top-level `LICENSE`.

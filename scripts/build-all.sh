@@ -10,7 +10,7 @@
 #   5. common initramfs (embeds rootfs.ext2 and the service backend)
 #   6. arm64 Linux 6.18.68 Image with the initramfs embedded
 #   7. Murus-wrapped Linux image
-#   8. verification + artifacts.lock/SHA256SUMS
+#   8. verification + generated SHA256SUMS (not tracked)
 #
 # The backend daemon is built from service-vm/daemon/murus-service.c unless
 # SKIP_SERVICE=1; override the resulting binary with SERVICE_BINARY.
@@ -72,7 +72,7 @@ if [ "${SKIP_KERNEL:-0}" != "1" ]; then
     CROSS_COMPILE="$KERNEL_CROSS_COMPILE" "$SCRIPT_DIR/build-kernel.sh"
 fi
 "$PYTHON" "$SCRIPT_DIR/wrap-image.py" "$OUT_DIR/Image" "$OUT_DIR/guest-linux.img" --kind linux
-"$PYTHON" "$SCRIPT_DIR/verify-artifacts.py" --out-dir "$OUT_DIR" --write-lock
+"$PYTHON" "$SCRIPT_DIR/verify-artifacts.py" --out-dir "$OUT_DIR" --write-sums
 
 echo "build-all: artifacts in $OUT_DIR"
 ls -l "$OUT_DIR"/Image "$OUT_DIR"/guest-linux.img "$OUT_DIR"/initramfs.cpio.gz \

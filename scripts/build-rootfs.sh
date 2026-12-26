@@ -71,7 +71,7 @@ mkdir -p "$STAGE"/bin "$STAGE"/sbin "$STAGE"/proc "$STAGE"/sys \
 install -m 0755 "$BUSYBOX" "$STAGE/bin/busybox"
 install -m 0755 "$INIT" "$STAGE/init"
 
-for applet in sh ash mount umount sleep cat echo ls mkdir rm ln mdev dmesg \
+for applet in sh ash mount umount sleep cat echo grep ls mkdir rm ln mdev dmesg \
               ip ifconfig udhcpc route poweroff reboot halt ps free uname \
               hostname date id switch_root ping timeout devmem mknod; do
     ln -sf busybox "$STAGE/bin/$applet"

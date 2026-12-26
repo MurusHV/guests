@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Murus contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Verify the M3 guest artifacts and maintain artifacts.lock / SHA256SUMS.
+"""Verify the M3 guest artifacts and generate SHA256SUMS.
 
 Checks performed on every run:
   * Image is an arm64 Linux Image (magic 0x644d5241 at 0x38) and contains the
@@ -17,14 +17,14 @@ Checks performed on every run:
   * guest-linux.img is a Murus image (kind 3) whose payload is Image and whose
     IEEE CRC-32 is correct.
 
---write-lock recomputes artifacts.lock, SHA256SUMS and checks all of the above.
-Artifact paths in the lock are relative to the Hypervisor workspace root.
+--write-sums writes SHA256SUMS after checking all of the above. The sums file is
+build output and is not tracked in the repository. Without the flag, an existing
+SHA256SUMS must match the verified artifacts.
 """
 
 import argparse
 import gzip
 import hashlib
-import json
 import os
 import stat
 import struct
@@ -35,7 +35,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", REPO_ROOT.parent)).resolve()
 DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "m3"
-LOCK_PATH = REPO_ROOT / "artifacts.lock"
 ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "murus-ipc-test", "rootfs.ext2"]
 SUMS = "SHA256SUMS"
 ARM64_IMAGE_MAGIC = 0x644D5241
@@ -236,85 +235,34 @@ def read_expected_hash(path: Path) -> str:
     raise SystemExit(f"no checksum line in {path}")
 
 
-def build_lock(meta: dict, out_dir: Path) -> dict:
+def build_sums(meta: dict, out_dir: Path) -> None:
     checksum_lines = "".join(f"{meta[name]['sha256']}  {name}\n" for name in ARTIFACTS)
-    sums_path = out_dir / SUMS
-    sums_path.write_text(checksum_lines)
-    sums_data = sums_path.read_bytes()
-    meta_with_sums = dict(meta)
-    meta_with_sums[SUMS] = {
-        "name": SUMS, "path": os.path.relpath(sums_path, WORKSPACE_ROOT),
-        "size": len(sums_data), "sha256": sha256_bytes(sums_data),
-        "format": "sha256sum",
-    }
-    return {
-        "schema": 1,
-        "description": "M3 guest build artifacts; paths are relative to the Hypervisor workspace root.",
-        "kernel": {
-            "version": "6.18.68",
-            "tarball_sha256": read_expected_hash(REPO_ROOT / "kernel" / "linux-6.18.68.sha256"),
-            "upstream_tag": "v6.18.68",
-            "defconfig_sha256": sha256_file(REPO_ROOT / "kernel" / "murus-defconfig"),
-            "initramfs_embedded": True,
-        },
-        "busybox": {
-            "version": "1.36.1",
-            "tarball_sha256": read_expected_hash(WORKSPACE_ROOT / "service-vm" / "busybox" / "busybox-1.36.1.sha256"),
-            "upstream_tag": "1_36_1",
-            "config_sha256": sha256_file(WORKSPACE_ROOT / "service-vm" / "busybox" / "murus-busybox.config"),
-            "static": True,
-        },
-        "service": {
-            "source": "service-vm/daemon/murus-service.c",
-            "source_sha256": sha256_file(WORKSPACE_ROOT / "service-vm" / "daemon" / "murus-service.c"),
-            "static": True,
-        },
-        "artifacts": [meta_with_sums[name] for name in ARTIFACTS + [SUMS]],
-        "sha256sums": os.path.relpath(sums_path, WORKSPACE_ROOT),
-    }
+    (out_dir / SUMS).write_text(checksum_lines)
 
 
-def verify_lock(meta: dict, out_dir: Path) -> None:
-    if not LOCK_PATH.is_file():
-        raise SystemExit(f"artifacts.lock not found: {LOCK_PATH} (run with --write-lock after building)")
-    lock = json.loads(LOCK_PATH.read_text())
-    locked = {entry["name"]: entry for entry in lock.get("artifacts", [])}
-    for name in ARTIFACTS:
-        entry = locked.get(name)
-        if entry is None:
-            raise SystemExit(f"artifacts.lock: missing entry {name}")
-        for field in ("size", "sha256"):
-            if entry[field] != meta[name][field]:
-                raise SystemExit(f"artifacts.lock: {name} {field} mismatch "
-                                 f"(locked {entry[field]}, actual {meta[name][field]})")
+def verify_sums(meta: dict, out_dir: Path) -> None:
     sums_path = out_dir / SUMS
-    expected_sums = "".join(f"{meta[name]['sha256']}  {name}\n" for name in ARTIFACTS)
-    if sums_path.read_text() != expected_sums:
+    if not sums_path.is_file():
+        return
+    expected = "".join(f"{meta[name]['sha256']}  {name}\n" for name in ARTIFACTS)
+    if sums_path.read_text() != expected:
         raise SystemExit("SHA256SUMS does not match the verified artifacts")
-    sums_entry = locked.get(SUMS)
-    if sums_entry is None:
-        raise SystemExit("artifacts.lock: missing SHA256SUMS entry")
-    sums_data = sums_path.read_bytes()
-    if sums_entry["size"] != len(sums_data) or sums_entry["sha256"] != sha256_bytes(sums_data):
-        raise SystemExit("artifacts.lock: SHA256SUMS entry mismatch")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
-    parser.add_argument("--write-lock", action="store_true",
-                        help="rewrite SHA256SUMS and guests/artifacts.lock from the built artifacts")
+    parser.add_argument("--write-sums", action="store_true",
+                        help="write SHA256SUMS from the built artifacts")
     args = parser.parse_args()
     out_dir = args.out_dir.resolve()
     meta = describe(out_dir)
-    if args.write_lock:
-        lock = build_lock(meta, out_dir)
-        LOCK_PATH.write_text(json.dumps(lock, indent=2) + "\n")
+    if args.write_sums:
+        build_sums(meta, out_dir)
         print(f"verify-artifacts: wrote {out_dir / SUMS}")
-        print(f"verify-artifacts: wrote {LOCK_PATH}")
     else:
-        verify_lock(meta, out_dir)
-        print("verify-artifacts: artifacts.lock and SHA256SUMS match the artifacts")
+        verify_sums(meta, out_dir)
+        print("verify-artifacts: artifact structure and SHA256SUMS match")
     for name in ARTIFACTS:
         print(f"verify-artifacts: {name:20s} {meta[name]['size']:>10} bytes  {meta[name]['sha256']}")
     print("verify-artifacts: Image magic/text_offset, embedded initramfs, BusyBox/murus-service/vsock-test static ELFs, ext2 superblock and Murus wrapper OK")

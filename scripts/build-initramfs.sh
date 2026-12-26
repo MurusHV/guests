@@ -87,7 +87,7 @@ install -m 0755 "$INIT" "$ROOTFS/init"
 
 # Applets reachable through argv[0]. The full applet table is inside the one
 # static BusyBox binary; these symlinks cover init and useful diagnostics.
-for applet in sh ash mount umount sleep cat echo ls mkdir rm ln mdev dmesg \
+for applet in sh ash mount umount sleep cat echo grep ls mkdir rm ln mdev dmesg \
               ip ifconfig udhcpc route poweroff reboot halt ps free uname \
               hostname date id switch_root ping timeout devmem mknod; do
     ln -sf busybox "$ROOTFS/bin/$applet"
