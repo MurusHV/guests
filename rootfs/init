@@ -2,10 +2,10 @@
 # SPDX-FileCopyrightText: 2026 Murus contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# Common Linux guest /init for the Murus ADAS and service VMs.
+# Common Linux guest /init for Murus guest and service VMs.
 # One kernel Image and one initramfs are shared by both roles; the role is
 # selected with the kernel command line token "murus.role=service".
-# Without that token the VM is an ADAS guest (the default).
+# Without that token the VM is a generic guest (the default).
 #
 # The service VM ships /usr/bin/murus-service (the virtio backend process).
 # If present and executable, the service init execs it.
@@ -27,9 +27,9 @@ if [ -c /dev/ttyAMA0 ]; then
 fi
 
 
-# ADAS boot-time smoke tests. These run from the final rootfs (or directly
+# Generic guest boot-time smoke tests. These run from the final rootfs (or directly
 # from the initramfs when no root= is given), after switch_root.
-run_adas_tests() {
+run_guest_tests() {
     if [ -e /sys/class/net/eth0 ]; then
         ip link set dev eth0 up 2>/dev/null || true
         ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
@@ -38,25 +38,25 @@ run_adas_tests() {
             timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 || net_ok=0
         done
         if [ "$net_ok" -eq 1 ]; then
-            echo "[adas] net test: PASS"
+            echo "net test: PASS"
         else
-            echo "[adas] net test: FAIL"
+            echo "net test: FAIL"
         fi
     else
-        echo "[adas] net test: FAIL (eth0 missing)"
+        echo "net test: FAIL (eth0 missing)"
     fi
     if [ -x /usr/bin/vsock-test ]; then
         if timeout 10 /usr/bin/vsock-test; then
-            echo "[adas] vsock test: PASS"
+            echo "vsock test: PASS"
         else
-            echo "[adas] vsock test: FAIL"
+            echo "vsock test: FAIL"
         fi
     else
-        echo "[adas] vsock test: FAIL (vsock-test missing)"
+        echo "vsock test: FAIL (vsock-test missing)"
     fi
 }
 
-role=adas
+role=guest
 rootdev=
 sa004_test=0
 ipc_test=0
@@ -90,15 +90,15 @@ fi
 # new init does not recurse. Without root= this VM stays on the initramfs.
 if [ -n "$rootdev" ] && [ ! -e /etc/murus-rootfs ] && [ -b "$rootdev" ]; then
     if mount -n "$rootdev" /mnt 2>/dev/null && [ -x /mnt/init ]; then
-        echo "[$role] switching to virtio-blk rootfs $rootdev"
+        echo "switching to virtio-blk rootfs $rootdev"
         exec switch_root /mnt /init
     fi
     umount /mnt 2>/dev/null || true
 fi
 
 if [ "$console_shell" -eq 1 ]; then
-    echo "[$role] linux booted"
-    echo "[$role] interactive console on ttyAMA0"
+    echo "linux booted"
+    echo "interactive console on ttyAMA0"
     if [ "$role" = "service" ] && [ -x /usr/bin/murus-service ]; then
         /usr/bin/murus-service &
     fi
@@ -108,24 +108,24 @@ if [ "$console_shell" -eq 1 ]; then
         (
             while :; do
                 /bin/busybox setsid sh -i </dev/ttyAMA0 >/dev/ttyAMA0 2>&1
-                echo "[$role] shell exited; respawning" >/dev/ttyAMA0
+                echo "shell exited; respawning" >/dev/ttyAMA0
                 sleep 1
             done
         ) &
     else
-        echo "[$role] ttyAMA0 unavailable"
+        echo "ttyAMA0 unavailable"
     fi
 else
 case "$role" in
     service)
-        echo "[service] linux booted"
+        echo "linux booted"
         if [ "$ipc_test" -eq 1 ]; then
-            echo "[service] linux ipc test"
+            echo "linux ipc test"
             if [ -x /usr/bin/murus-ipc-test ]; then
                 /usr/bin/murus-ipc-test
-                echo "[service] linux ipc test exit $?"
+                echo "linux ipc test exit $?"
             else
-                echo "[service] linux ipc test: FAIL (murus-ipc-test missing)"
+                echo "linux ipc test: FAIL (murus-ipc-test missing)"
             fi
         fi
         if [ "$ipc_test" -eq 1 ]; then
@@ -134,30 +134,30 @@ case "$role" in
             while :; do sleep 3600; done
         fi
         if [ -x /usr/bin/murus-service ]; then
-            echo "[service] starting /usr/bin/murus-service"
+            echo "starting /usr/bin/murus-service"
             if [ "$sa004_test" -eq 1 ]; then
-                echo "[service] SA-004-2 poweroff scheduled"
-                ( sleep 45; echo "[service] SA-004-2 powering off"; poweroff -f ) &
+                echo "isolation-2 poweroff scheduled"
+                ( sleep 45; echo "isolation-2 powering off"; poweroff -f ) &
             fi
             exec /usr/bin/murus-service
         fi
         ;;
     *)
-        echo "[adas] linux booted"
+        echo "linux booted"
         if [ "$ipc_test" -eq 1 ]; then
-            echo "[adas] linux ipc test"
+            echo "linux ipc test"
             if [ -x /usr/bin/murus-ipc-test ]; then
                 /usr/bin/murus-ipc-test
-                echo "[adas] linux ipc test exit $?"
+                echo "linux ipc test exit $?"
             else
-                echo "[adas] linux ipc test: FAIL (murus-ipc-test missing)"
+                echo "linux ipc test: FAIL (murus-ipc-test missing)"
             fi
         else
-            run_adas_tests
+            run_guest_tests
             if [ "$sa004_test" -eq 1 ]; then
-            echo "[adas] SA-004-1 shared register stress"
-            ping -c 50 -i 0.05 -W 1 10.0.2.2 >/dev/null 2>&1 && echo "[adas] SA-004-1 stress: PASS" || echo "[adas] SA-004-1 stress: FAIL"
-            echo "[adas] SA-004-2 waiting for service halt"
+            echo "isolation-1 shared register stress"
+            ping -c 50 -i 0.05 -W 1 10.0.2.2 >/dev/null 2>&1 && echo "isolation-1 stress: PASS" || echo "isolation-1 stress: FAIL"
+            echo "isolation-2 waiting for service halt"
             halt_seen=0
             tries=0
             while [ "$tries" -lt 90 ]; do
@@ -170,16 +170,16 @@ case "$role" in
                 tries=$((tries + 1))
             done
             if [ "$halt_seen" -eq 1 ]; then
-                echo "[adas] SA-004-2 service halt observed"
+                echo "isolation-2 service halt observed"
             else
-                echo "[adas] SA-004-2 service halt timeout"
+                echo "isolation-2 service halt timeout"
             fi
-            echo "[adas] SA-004-2 attempting virtio write after halt"
+            echo "isolation-2 attempting virtio write after halt"
             timeout 5 ping -c 1 -W 1 10.0.2.2 >/dev/null 2>&1 || true
-            echo "[adas] SA-004-2 guest still alive"
-            echo "[adas] SA-004-3 unauthorized alias write"
-            devmem 0x0c000000 32 1 >/dev/null 2>&1 || echo "[adas] SA-004-3 devmem failed"
-            echo "[adas] SA-004-3 guest survived unauthorized write"
+            echo "isolation-2 guest still alive"
+            echo "isolation-3 unauthorized alias write"
+            devmem 0x0c000000 32 1 >/dev/null 2>&1 || echo "isolation-3 devmem failed"
+            echo "isolation-3 guest survived unauthorized write"
             fi
         fi
         ;;

@@ -31,10 +31,10 @@ backend daemon source live in the sibling `service-vm` repository.
 ```
 kernel/
   linux-6.18.68.sha256   pinned upstream tarball URL, tag and SHA-256
-  murus-defconfig        arm64 guest profile (common Image for ADAS + service)
+  murus-defconfig        arm64 guest profile (common Image for generic guest + service)
   patches/               numbered target patch queue (Murus IPC platform driver)
   host/macos-compat.patch  host-tool-only build fixes for macOS (not target code)
-rootfs/init              common role-aware /init (ADAS and service VMs)
+rootfs/init              common role-aware /init (generic guest and service VMs)
 tests/vsock-echo.c       static AF_VSOCK smoke test (CID 2 port 1234, "ping")
 scripts/
   build-all.sh           end-to-end build: daemon, BusyBox, tests, rootfs, initramfs, kernel, wrapper
@@ -173,16 +173,15 @@ RAM disk. It is assembled with the in-tree
 (uid/gid 0, sorted entries, mtime 0).
 
 The common `/init` mounts proc, sysfs, devtmpfs and tmpfs, reads
-`/proc/cmdline`, and selects the role from `murus.role=service` (default
-ADAS). It prints `[adas] linux booted` or `[service] linux booted`. For the
+`/proc/cmdline`, and selects the role from `murus.role=service` (default generic guest). It prints `linux booted`; the EL2 adds the configured VM name as the log prefix. For the
 service role it execs `/usr/bin/murus-service` if executable; otherwise PID 1
-sleeps forever. The ADAS role runs two boot-time smoke tests after
+sleeps forever. The generic guest role runs two boot-time smoke tests after
 `switch_root`: it configures `eth0` with `10.0.2.15/24`, pings the internal
 peer `10.0.2.2`, and runs `/usr/bin/vsock-test`, logging
-`[adas] net test: PASS|FAIL` and `[adas] vsock test: PASS|FAIL` (the test
+`net test: PASS|FAIL` and `vsock test: PASS|FAIL` (the test
 itself prints `vsock ok` on success). The service role runs from the
 initramfs (no `root=`);
-the daemon loads `/rootfs.ext2` from that initramfs. The ADAS role uses
+the daemon loads `/rootfs.ext2` from that initramfs. The generic guest role uses
 `root=/dev/vda`. There is no systemd. If the command line contains
 `root=/dev/vda` (or `murus.root=/dev/vda`) and `/dev/vda` is present, `/init`
 mounts that ext2 image and `switch_root`s to its `/init`; the ext2 image's
@@ -193,7 +192,7 @@ initramfs stays the root.
 the in-tree Python writer (`mkrootfs.py`) because `mke2fs` is not part of the
 toolchain. It carries the same user space (`/bin/busybox`, `/init`, applets,
 `/usr/bin/murus-service`, the service `/usr` tree, `/lost+found`) so it can be
-attached as a virtio-blk disk for the ADAS role. The image and all generated
+attached as a virtio-blk disk for the generic guest role. The image and all generated
 cpio/ext2 outputs are deterministic for fixed BusyBox and backend binaries and
 tracked inputs.
 
@@ -204,7 +203,7 @@ guests/scripts/verify-artifacts.py
 ```
 
 It checks the arm64 Image magic at 0x38, the embedded initramfs bytes, the
-cpio contents (`/init` with both role markers and the ADAS test hook,
+cpio contents (`/init` with both role markers and the generic guest test hook,
 `/bin/busybox`, `/bin/sh` symlink, `/usr/bin/murus-service`,
 `/usr/bin/vsock-test` and `/usr/bin/murus-ipc-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
 matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
@@ -220,8 +219,8 @@ qemu-system-aarch64 -M virt,gic-version=3 -cpu cortex-a72 -m 256M -nographic \
   -kernel tarball/m3/Image -append "console=ttyAMA0 murus.role=service"
 ```
 
-The serial console should show `[service] linux booted`; replace the role
-token with nothing for `[adas] linux booted`. To exercise the ext2 image as a
+The serial console should show `linux booted`; Murus adds the configured VM name
+as the log tag. To exercise the ext2 image as a
 virtio-blk root:
 
 ```sh
@@ -241,9 +240,8 @@ The driver exposes `/dev/murus-ipcN`; senders write the shared ring and issue
 the `HVC #4` doorbell through an ioctl, receivers wait for the injected IRQ and
 acknowledge via ioctl. The ABI header is `include/linux/murus_ipc.h`; the
 static test program is `tests/murus-ipc-test.c`. With
-`murus.ipc_test=1` in the kernel command line, `/init` runs that test on both
-the ADAS sender and service receiver; `murus`'s `make test-ipc-linux` drives
-the hypervisor-side end-to-end check.
+`murus.ipc_test=1` in the kernel command line, `/init` runs that test on Linux guests; `murus`'s `make test SCENARIO=qemu-4vm-ipc`
+drives the hypervisor-side end-to-end check.
 
 ## Artifacts
 
