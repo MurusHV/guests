@@ -35,7 +35,7 @@ kernel/
   patches/               numbered target patch queue (Murus IPC platform driver)
   host/macos-compat.patch  host-tool-only build fixes for macOS (not target code)
 rootfs/init              common role-aware /init (generic guest and service VMs)
-tests/vsock-echo.c       static AF_VSOCK smoke test (CID 2 port 1234, "ping")
+tests/vsock-echo.c       static AF_VSOCK smoke test (CID 2 port 1234 echo, 1235 test halt)
 scripts/
   build-all.sh           end-to-end build: daemon, BusyBox, tests, rootfs, initramfs, kernel, wrapper
   fetch-kernel.sh        verify (and optionally download/extract) the tarball
@@ -178,7 +178,14 @@ sleeps forever. The generic guest role runs two boot-time smoke tests after
 `switch_root`: it configures `eth0` with `10.0.2.15/24`, pings the internal
 peer `10.0.2.2`, and runs `/usr/bin/vsock-test`, logging
 `net test: PASS|FAIL` and `vsock test: PASS|FAIL` (the test
-itself prints `vsock ok` on success). The service role runs from the
+itself prints `vsock ok` on success). `murus-service` keeps a bounded 25-second
+readiness retry window inside `vsock-test`, so a service backend that is still
+starting does not turn a single early attempt into a permanent failure. In the
+fault-isolation test (`murus.sa004_test=halt`) the service daemon listens on the
+test-only vsock control port 1235. `vsock-test --halt` sends the halt request
+there; guest1 sends it only after its isolation-1 stress completes, and the
+daemon replies into the normal isolated EL2/service-fault path by powering the
+service VM off. There is no fixed wall-clock poweroff timer. The service role runs from the
 initramfs (no `root=`);
 the daemon loads `/rootfs.ext2` from that initramfs. The generic guest role uses
 `root=/dev/vda`. There is no systemd. If the command line contains
@@ -204,7 +211,7 @@ guests/scripts/verify-artifacts.py
 It checks the arm64 Image magic at 0x38, the embedded initramfs bytes, the
 cpio contents (`/init` with both role markers and the generic guest test hook,
 `/bin/busybox`, `/bin/sh` symlink, `/usr/bin/murus-service`,
-`/usr/bin/vsock-test` and `/usr/bin/murus-ipc-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
+`/usr/bin/vsock-test` (including the `--halt` handshake markers) and `/usr/bin/murus-ipc-test` at mode 0755 matching their artifacts, `/rootfs.ext2`
 matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
 statically linked AArch64 ET_EXECs with no `PT_INTERP`, the ext2 superblock
 magic 0xef53 and label, and the Murus wrapper magic/kind/CRC/offsets. If
@@ -253,7 +260,7 @@ The canonical names are listed below and in the generated `tarball/m3/SHA256SUMS
 | `initramfs.cpio.gz` | common initramfs (also embedded in `Image`; includes `/usr/bin/murus-service` and `/rootfs.ext2`) |
 | `busybox` | static aarch64 BusyBox 1.36.1 |
 | `murus-service` | static aarch64 service-VM virtio backend daemon (blk/net/vsock) |
-| `vsock-test` | static aarch64 AF_VSOCK smoke test (CID 2 port 1234) |
+| `vsock-test` | static aarch64 AF_VSOCK smoke test (CID 2 port 1234 echo; `--halt` test control port 1235) |
 | `murus-ipc-test` | static aarch64 Linux IPC sender/receiver smoke test (`/dev/murus-ipcN`) |
 | `rootfs.ext2` | ext2 rootfs image for virtio-blk (includes daemon and test) |
 | `SHA256SUMS` | `sha256sum`-compatible sums for the eight artifacts |

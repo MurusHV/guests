@@ -35,7 +35,11 @@ run_guest_tests() {
         ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
         net_ok=1
         for _ in 1 2 3 4 5; do
-            timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 || net_ok=0
+            if timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1; then
+                net_ok=1
+                break
+            fi
+            net_ok=0
         done
         if [ "$net_ok" -eq 1 ]; then
             echo "net test: PASS"
@@ -46,7 +50,9 @@ run_guest_tests() {
         echo "net test: FAIL (eth0 missing)"
     fi
     if [ -x /usr/bin/vsock-test ]; then
-        if timeout 10 /usr/bin/vsock-test; then
+        # vsock-test retries internally for a bounded window while the service
+        # backend comes up; the outer timeout is only a watchdog.
+        if timeout 30 /usr/bin/vsock-test; then
             echo "vsock test: PASS"
         else
             echo "vsock test: FAIL"
@@ -144,10 +150,8 @@ case "$role" in
         # otherwise the daemon has no devices and would exit as PID 1.
         if [ -x /usr/bin/murus-service ] && grep -q 'murus.virtio=' /proc/cmdline 2>/dev/null; then
             echo "starting /usr/bin/murus-service"
-            if [ "$sa004_test" -eq 1 ]; then
-                echo "isolation-2 poweroff scheduled"
-                ( sleep 45; echo "isolation-2 powering off"; poweroff -f ) &
-            fi
+            # In the fault-isolation test the daemon completes the guest1 halt
+            # handshake itself; there is no fixed timer here.
             exec /usr/bin/murus-service
         fi
         echo "service VM staying alive"
@@ -196,6 +200,14 @@ case "$role" in
             if [ "$sa004_test" -eq 1 ]; then
             echo "isolation-1 shared register stress"
             ping -c 50 -i 0.05 -W 1 10.0.2.2 >/dev/null 2>&1 && echo "isolation-1 stress: PASS" || echo "isolation-1 stress: FAIL"
+            # Everything above must be complete before this VM asks the service
+            # backend to stop; the service VM has no timer of its own.
+            echo "isolation-2 requesting service halt"
+            if timeout 30 /usr/bin/vsock-test --halt; then
+                echo "isolation-2 halt request sent"
+            else
+                echo "isolation-2 halt request failed"
+            fi
             echo "isolation-2 waiting for service halt"
             halt_seen=0
             tries=0

@@ -10,7 +10,8 @@ Checks performed on every run:
     BusyBox applet symlinks, /usr/bin/murus-service (0755, matching the
     service backend artifact), /usr/bin/vsock-test (0755, matching the test
     artifact) and /rootfs.ext2 (matching rootfs.ext2), and /init carries the
-    generic guest markers plus the guest test hook including the IRQ test branch;
+    generic guest markers plus the guest test hook, the IRQ test branch and the
+    explicit vsock halt handshake (with no fixed poweroff timer);
   * busybox, murus-service and vsock-test are statically linked aarch64 ELFs
     (no PT_INTERP);
   * rootfs.ext2 has an ext2 superblock and the expected label;
@@ -132,9 +133,18 @@ def describe(out_dir: Path) -> dict:
     if "init" not in entries:
         raise SystemExit("initramfs: /init missing")
     init_data = entries["init"][1]
-    for marker in (b"linux booted", b"run_guest_tests", b"murus.irq_test=1", b"/usr/bin/murus-irq-test"):
+    for marker in (
+        b"linux booted",
+        b"run_guest_tests",
+        b"murus.irq_test=1",
+        b"/usr/bin/murus-irq-test",
+        b"/usr/bin/vsock-test --halt",
+        b"isolation-2 halt request sent",
+    ):
         if marker not in init_data:
             raise SystemExit(f"initramfs: /init missing marker {marker!r}")
+    if b"sleep 45" in init_data or b"isolation-2 poweroff scheduled" in init_data:
+        raise SystemExit("initramfs: /init still contains the fixed 45s service poweroff timer")
     if b"run_guest_tests" not in init_data:
         raise SystemExit("initramfs: /init missing generic guest test hook")
     if "dev/console" not in entries or not stat.S_ISCHR(entries["dev/console"][0]):
