@@ -7,7 +7,8 @@
 # is the same one used for the embedded initramfs: common /init, BusyBox
 # applets, the service-VM /usr overlay, the service backend binary at
 # /usr/bin/murus-service, the guest vsock test at /usr/bin/vsock-test and the
-# Linux IPC test at /usr/bin/murus-ipc-test.
+# Linux IPC test at /usr/bin/murus-ipc-test and the Linux IRQ test at
+# /usr/bin/murus-irq-test.
 set -euo pipefail
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -20,6 +21,7 @@ INIT=${INIT:-$REPO_ROOT/rootfs/init}
 SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
 TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
 IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
+IRQ_TEST_BINARY=${IRQ_TEST_BINARY:-$OUT_DIR/murus-irq-test}
 OUT=${OUT:-$OUT_DIR/rootfs.ext2}
 LABEL=${LABEL:-murus-rootfs}
 PYTHON=${PYTHON:-python3}
@@ -32,6 +34,7 @@ while [ "$#" -gt 0 ]; do
         --service-binary) SERVICE_BINARY=$2; shift 2 ;;
         --test-binary) TEST_BINARY=$2; shift 2 ;;
         --ipc-test-binary) IPC_TEST_BINARY=$2; shift 2 ;;
+        --irq-test-binary) IRQ_TEST_BINARY=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
         --label) LABEL=$2; shift 2 ;;
         -h|--help)
@@ -57,6 +60,11 @@ fi
 if [ ! -f "$IPC_TEST_BINARY" ]; then
     echo "build-rootfs: Linux IPC test binary not found at $IPC_TEST_BINARY" >&2
     echo "  build it with scripts/build-tests.sh or pass --ipc-test-binary FILE" >&2
+    exit 1
+fi
+if [ ! -f "$IRQ_TEST_BINARY" ]; then
+    echo "build-rootfs: Linux IRQ test binary not found at $IRQ_TEST_BINARY" >&2
+    echo "  build it with scripts/build-tests.sh or pass --irq-test-binary FILE" >&2
     exit 1
 fi
 
@@ -88,6 +96,7 @@ fi
 chmod 0755 "$STAGE/init"
 install -m 0755 "$TEST_BINARY" "$STAGE/usr/bin/vsock-test"
 install -m 0755 "$IPC_TEST_BINARY" "$STAGE/usr/bin/murus-ipc-test"
+install -m 0755 "$IRQ_TEST_BINARY" "$STAGE/usr/bin/murus-irq-test"
 # Package the compiled service-VM backend if it has been built (or supplied
 # via SERVICE_BINARY). A binary dropped in service-vm/rootfs/usr/bin is also
 # honored, but the canonical location is the workspace artifact directory.

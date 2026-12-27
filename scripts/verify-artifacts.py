@@ -10,7 +10,7 @@ Checks performed on every run:
     BusyBox applet symlinks, /usr/bin/murus-service (0755, matching the
     service backend artifact), /usr/bin/vsock-test (0755, matching the test
     artifact) and /rootfs.ext2 (matching rootfs.ext2), and /init carries the
-    generic guest markers plus the guest test hook;
+    generic guest markers plus the guest test hook including the IRQ test branch;
   * busybox, murus-service and vsock-test are statically linked aarch64 ELFs
     (no PT_INTERP);
   * rootfs.ext2 has an ext2 superblock and the expected label;
@@ -35,7 +35,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", REPO_ROOT.parent)).resolve()
 DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "m3"
-ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "murus-ipc-test", "rootfs.ext2"]
+ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "murus-ipc-test", "murus-irq-test", "rootfs.ext2"]
 SUMS = "SHA256SUMS"
 ARM64_IMAGE_MAGIC = 0x644D5241
 EXT2_MAGIC = 0xEF53
@@ -132,7 +132,7 @@ def describe(out_dir: Path) -> dict:
     if "init" not in entries:
         raise SystemExit("initramfs: /init missing")
     init_data = entries["init"][1]
-    for marker in (b"linux booted", b"run_guest_tests"):
+    for marker in (b"linux booted", b"run_guest_tests", b"murus.irq_test=1", b"/usr/bin/murus-irq-test"):
         if marker not in init_data:
             raise SystemExit(f"initramfs: /init missing marker {marker!r}")
     if b"run_guest_tests" not in init_data:
@@ -171,6 +171,14 @@ def describe(out_dir: Path) -> dict:
         raise SystemExit(f"initramfs: /usr/bin/murus-ipc-test mode is {ipc_test_mode & 0o777:o}, expected 755")
     if ipc_test_entry != ipc_test_data:
         raise SystemExit("initramfs: /usr/bin/murus-ipc-test differs from the IPC test artifact")
+    irq_test_data = (out_dir / "murus-irq-test").read_bytes()
+    if "usr/bin/murus-irq-test" not in entries:
+        raise SystemExit("initramfs: /usr/bin/murus-irq-test missing")
+    irq_test_mode, irq_test_entry = entries["usr/bin/murus-irq-test"]
+    if not stat.S_ISREG(irq_test_mode) or (irq_test_mode & 0o777) != 0o755:
+        raise SystemExit(f"initramfs: /usr/bin/murus-irq-test mode is {irq_test_mode & 0o777:o}, expected 755")
+    if irq_test_entry != irq_test_data:
+        raise SystemExit("initramfs: /usr/bin/murus-irq-test differs from the IRQ test artifact")
     busybox_data = (out_dir / "busybox").read_bytes()
     if sha256_bytes(entries["bin/busybox"][1]) != sha256_bytes(busybox_data):
         raise SystemExit("initramfs: /bin/busybox differs from the busybox artifact")
@@ -223,6 +231,7 @@ def describe(out_dir: Path) -> dict:
     result["murus-service"] = file_meta("murus-service", service_data, check_elf(out_dir / "murus-service"))
     result["vsock-test"] = file_meta("vsock-test", test_data, check_elf(out_dir / "vsock-test"))
     result["murus-ipc-test"] = file_meta("murus-ipc-test", ipc_test_data, check_elf(out_dir / "murus-ipc-test"))
+    result["murus-irq-test"] = file_meta("murus-irq-test", irq_test_data, check_elf(out_dir / "murus-irq-test"))
     result["rootfs.ext2"] = file_meta("rootfs.ext2", rootfs_data, parse_ext2(out_dir / "rootfs.ext2"))
     return result
 

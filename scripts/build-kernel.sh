@@ -159,7 +159,7 @@ for option in \
     CONFIG_VSOCKETS CONFIG_VIRTIO_VSOCKETS CONFIG_DEVTMPFS CONFIG_DEVTMPFS_MOUNT \
     CONFIG_BLK_DEV_INITRD CONFIG_RD_GZIP CONFIG_TMPFS CONFIG_PROC_FS \
     CONFIG_SYSFS CONFIG_NET CONFIG_UNIX CONFIG_INET CONFIG_PRINTK CONFIG_DEVMEM \
-    CONFIG_MURUS_IPC; do
+    CONFIG_MURUS_IPC CONFIG_MURUS_IRQ; do
     if ! grep -q "^$option=y" "$KERNEL_SRC/.config"; then
         echo "build-kernel: required option $option is not enabled" >&2
         exit 1

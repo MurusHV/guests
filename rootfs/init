@@ -71,6 +71,7 @@ role=guest
 rootdev=
 sa004_test=0
 ipc_test=0
+irq_test=0
 console_shell=0
 if [ -r /proc/cmdline ]; then
     read -r cmdline < /proc/cmdline || cmdline=
@@ -87,6 +88,9 @@ if [ -r /proc/cmdline ]; then
                 ;;
             murus.ipc_test=1)
                 ipc_test=1
+                ;;
+            murus.irq_test=1)
+                irq_test=1
                 ;;
             murus.console=shell)
                 console_shell=1
@@ -150,7 +154,29 @@ case "$role" in
         ;;
     *)
         echo "linux booted"
-        if [ "$ipc_test" -eq 1 ]; then
+        if [ "$irq_test" -eq 1 ]; then
+            echo "linux irq test"
+            if [ -x /usr/bin/murus-irq-test ]; then
+                /usr/bin/murus-irq-test
+                echo "linux irq test exit $?"
+            else
+                echo "linux irq test: FAIL (murus-irq-test missing)"
+            fi
+            # Trigger virtio I/O after the interrupt ABI test so the host can
+            # observe the routed SPI of each device from the guest's normal
+            # virtio driver. ping exercises a virtio-net queue on primacy;
+            # dd exercises the virtio-blk root queue on guest2.
+            if [ -e /sys/class/net/eth0 ]; then
+                ip link set dev eth0 up 2>/dev/null || true
+                ip addr add 10.0.2.15/24 dev eth0 2>/dev/null || true
+                for _ in 1 2 3 4 5 6 7 8 9 10; do
+                    timeout 5 ping -c 1 -W 2 10.0.2.2 >/dev/null 2>&1 && break
+                done
+            fi
+            if [ -b /dev/vda ]; then
+                dd if=/dev/vda of=/dev/null bs=512 count=1 2>/dev/null || true
+            fi
+        elif [ "$ipc_test" -eq 1 ]; then
             # The full product scenario boots guest1 with virtio devices and
             # also runs the static IPC test; guest2 has no virtio devices and
             # only runs IPC. Exercise the guest data plane before the IPC test
