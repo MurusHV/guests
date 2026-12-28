@@ -17,7 +17,7 @@ repo sync -j4
 This repository is checked out as the sibling `guests/` of `murus/`; the
 workspace build order and toolchain requirements are documented in
 [`manifest/README.md`](https://github.com/MurusHV/manifest/blob/develop/README.md)
-and `murus/doc/toolchain-setup.md`.
+and `docs/murus-archive/design/toolchain-setup.md`.
 
 
 Build chain and image inputs for the Linux guests of the Murus hypervisor.
