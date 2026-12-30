@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Murus contributors
 # SPDX-License-Identifier: Apache-2.0
 #
-# End-to-end M3 guest build:
+# End-to-end guest build:
 #   1. static service-VM backend daemon (service-vm repo)
 #   2. static BusyBox (service-vm repo, pinned upstream tarball)
 #   3. static guest test programs (vsock smoke test)
@@ -23,7 +23,7 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 WORKSPACE_ROOT=${WORKSPACE_ROOT:-$(CDPATH= cd -- "$REPO_ROOT/.." && pwd)}
-OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/m3}
+OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/artifacts}
 SERVICE_VM_DIR=${SERVICE_VM_DIR:-$WORKSPACE_ROOT/service-vm}
 BUILD_DIR=${BUILD_DIR:-$WORKSPACE_ROOT/tarball/build}
 KERNEL_SRC=${KERNEL_SRC:-$BUILD_DIR/linux-6.18.68}

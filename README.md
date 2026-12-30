@@ -95,28 +95,28 @@ guests/scripts/build-all.sh
 
 `build-all.sh` runs, in order:
 
-1. `service-vm/scripts/build-service.sh` → static `tarball/m3/murus-service`
+1. `service-vm/scripts/build-service.sh` → static `tarball/artifacts/murus-service`
    from `service-vm/daemon/murus-service.c` (skip with `SKIP_SERVICE=1`);
-2. `service-vm/scripts/build-busybox.sh` → `tarball/m3/busybox`;
-3. `build-tests.sh` → static `tarball/m3/vsock-test` from `tests/vsock-echo.c`;
-4. `build-rootfs.sh` → `tarball/m3/rootfs.ext2` (the service backend and the
+2. `service-vm/scripts/build-busybox.sh` → `tarball/artifacts/busybox`;
+3. `build-tests.sh` → static `tarball/artifacts/vsock-test` from `tests/vsock-echo.c`;
+4. `build-rootfs.sh` → `tarball/artifacts/rootfs.ext2` (the service backend and the
    vsock test are overlaid at `/usr/bin/murus-service` and
    `/usr/bin/vsock-test`);
-5. `build-initramfs.sh` → `tarball/m3/initramfs.cpio.gz` (embeds the service
+5. `build-initramfs.sh` → `tarball/artifacts/initramfs.cpio.gz` (embeds the service
    binary, the vsock test and a byte-identical copy of `rootfs.ext2` at
    `/rootfs.ext2`);
 6. `fetch-kernel.sh --extract` if needed, then `build-kernel.sh` →
-   `tarball/m3/Image` (the initramfs is embedded through
+   `tarball/artifacts/Image` (the initramfs is embedded through
    `CONFIG_INITRAMFS_SOURCE`);
-7. `wrap-image.py` → `tarball/m3/guest-linux.img` (Murus kind 3, raw payload
+7. `wrap-image.py` → `tarball/artifacts/guest-linux.img` (Murus kind 3, raw payload
    `Image`, load/entry offsets 0);
-8. `verify-artifacts.py --write-sums` → `tarball/m3/SHA256SUMS` (generated
+8. `verify-artifacts.py --write-sums` → `tarball/artifacts/SHA256SUMS` (generated
    build output, not tracked).
 
 The daemon and test binaries can also be supplied prebuilt with
 `SERVICE_BINARY` and `TEST_BINARY`; `SKIP_SERVICE=1` avoids recompiling the
 daemon. Individual steps can be re-run. Build outputs and the kernel tree are
-not tracked; `tarball/m3` is outside both git repositories.
+not tracked; `tarball/artifacts` is outside both git repositories.
 
 ## Kernel model and provenance
 
@@ -146,13 +146,13 @@ subsystems. It produces one `Image` shared by both roles. It includes:
   `/dev/mem`;
 - external hardware intentionally disabled: modules off, EFI/ACPI, USB, HID,
   sound, GPU, network PHYs, IOMMU (SMMU) and platform device drivers are not
-  part of M3. UART is PL011 only; disk/network are virtio only.
+  part of the current Linux guest profile. UART is PL011 only; disk/network are virtio only.
 
 The build script re-runs `olddefconfig` after setting
 `CONFIG_INITRAMFS_SOURCE` to the absolute path of `initramfs.cpio.gz`, then
 checks every required option in the resolved `.config`. The kernel Makefile
 consumes a gzipped cpio directly, so the embedded data is byte-identical to
-`tarball/m3/initramfs.cpio.gz`; no separate initrd is needed at boot.
+`tarball/artifacts/initramfs.cpio.gz`; no separate initrd is needed at boot.
 
 Target patch queue `kernel/patches/` carries the Murus Linux IPC platform driver
 (`0001-murus-ipc.patch`, built-in as `CONFIG_MURUS_IPC=y`). The `<NNNN>-<name>.patch`
@@ -215,14 +215,14 @@ cpio contents (`/init` with both role markers and the generic guest test hook,
 matching rootfs.ext2), that BusyBox, `murus-service` and `vsock-test` are
 statically linked AArch64 ET_EXECs with no `PT_INTERP`, the ext2 superblock
 magic 0xef53 and label, and the Murus wrapper magic/kind/CRC/offsets. If
-`tarball/m3/SHA256SUMS` exists, it must match the verified artifacts.
+`tarball/artifacts/SHA256SUMS` exists, it must match the verified artifacts.
 
 Quick smoke tests (not required for the build, and not a hypervisor test):
 
 ```sh
 export PATH="$HOME/.local/qemu/bin:$PATH"
 qemu-system-aarch64 -M virt,gic-version=3 -cpu cortex-a72 -m 256M -nographic \
-  -kernel tarball/m3/Image -append "console=ttyAMA0 murus.role=service"
+  -kernel tarball/artifacts/Image -append "console=ttyAMA0 murus.role=service"
 ```
 
 The serial console should show `linux booted`; Murus adds the configured VM name
@@ -231,8 +231,8 @@ virtio-blk root:
 
 ```sh
 qemu-system-aarch64 -M virt,gic-version=3 -cpu cortex-a72 -m 256M -nographic \
-  -kernel tarball/m3/Image \
-  -drive file=tarball/m3/rootfs.ext2,if=virtio,format=raw \
+  -kernel tarball/artifacts/Image \
+  -drive file=tarball/artifacts/rootfs.ext2,if=virtio,format=raw \
   -append "console=ttyAMA0 root=/dev/vda rw murus.role=service"
 ```
 
@@ -251,7 +251,7 @@ drives the hypervisor-side end-to-end check.
 
 ## Artifacts
 
-The canonical names are listed below and in the generated `tarball/m3/SHA256SUMS`. The M3 build produces:
+The canonical names are listed below and in the generated `tarball/artifacts/SHA256SUMS`. The build produces:
 
 | Name | Description |
 | --- | --- |
@@ -268,7 +268,7 @@ The canonical names are listed below and in the generated `tarball/m3/SHA256SUMS
 `verify-artifacts.py` checks the SHA-256 of the kernel and BusyBox upstream
 tarballs, the checked-in defconfig and BusyBox config, and the service daemon
 source; it prints each artifact's name, size, SHA-256 and format-specific
-metadata. `murus` config/docs reference these names under `tarball/m3/` rather
+metadata. `murus` config/docs reference these names under `tarball/artifacts/` rather
 than hard-coding hashes. The hashes are build output: `SHA256SUMS` is
 generated, never committed.
 

@@ -13,7 +13,7 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 WORKSPACE_ROOT=${WORKSPACE_ROOT:-$(CDPATH= cd -- "$REPO_ROOT/.." && pwd)}
 TARBALL_DIR=${TARBALL_DIR:-$WORKSPACE_ROOT/tarball}
 BUILD_DIR=${BUILD_DIR:-$TARBALL_DIR/build}
-OUT_DIR=${OUT_DIR:-$TARBALL_DIR/m3}
+OUT_DIR=${OUT_DIR:-$TARBALL_DIR/artifacts}
 KERNEL_SRC=${KERNEL_SRC:-$BUILD_DIR/linux-6.18.68}
 KERNEL_TARBALL=${KERNEL_TARBALL:-$TARBALL_DIR/linux-6.18.68.tar.xz}
 DEFCONFIG=${DEFCONFIG:-$REPO_ROOT/kernel/murus-defconfig}
@@ -100,7 +100,7 @@ fi
 
 # Apply the tracked target patch queue. A clean source is expected; a source
 # tree previously patched with a different queue is rejected rather than
-# double-applied. The empty M3 queue has no effect.
+# double-applied. The empty patch queue has no effect.
 patch_sig=$("$PYTHON" - "$PATCH_DIR" <<'PY'
 import hashlib, os, sys
 root = sys.argv[1]

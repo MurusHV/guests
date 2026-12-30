@@ -149,7 +149,7 @@ CONFIG_TMPFS=y
 # CONFIG_SECTION_MISMATCH_WARN_ONLY is not set
 # CONFIG_RUNTIME_TESTING_MENU is not set
 
-# M4 host net backend: AF_PACKET raw socket
+# Host net backend: AF_PACKET raw socket
 CONFIG_PACKET=y
 
 CONFIG_MURUS_IPC=y

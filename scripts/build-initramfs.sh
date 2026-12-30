@@ -11,7 +11,7 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 WORKSPACE_ROOT=${WORKSPACE_ROOT:-$(CDPATH= cd -- "$REPO_ROOT/.." && pwd)}
-OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/m3}
+OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/artifacts}
 SERVICE_VM_DIR=${SERVICE_VM_DIR:-$WORKSPACE_ROOT/service-vm}
 BUSYBOX=${BUSYBOX:-$OUT_DIR/busybox}
 INIT=${INIT:-$REPO_ROOT/rootfs/init}

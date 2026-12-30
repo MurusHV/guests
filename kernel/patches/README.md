@@ -4,7 +4,7 @@
 # Kernel patch queue
 
 This directory is the **target** patch queue for the pinned Linux 6.18.68
-tarball. M3 has no target patches, so the queue is empty apart from this
+tarball. There are currently no target patches, so the queue is empty apart from this
 README.
 
 When a target patch is needed:

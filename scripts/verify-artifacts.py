@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 Murus contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Verify the M3 guest artifacts and generate SHA256SUMS.
+"""Verify the guest artifacts and generate SHA256SUMS.
 
 Checks performed on every run:
   * Image is an arm64 Linux Image (magic 0x644d5241 at 0x38) and contains the
@@ -35,7 +35,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKSPACE_ROOT = Path(os.environ.get("WORKSPACE_ROOT", REPO_ROOT.parent)).resolve()
-DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "m3"
+DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "artifacts"
 ARTIFACTS = ["Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service", "vsock-test", "murus-ipc-test", "murus-irq-test", "rootfs.ext2"]
 SUMS = "SHA256SUMS"
 ARM64_IMAGE_MAGIC = 0x644D5241

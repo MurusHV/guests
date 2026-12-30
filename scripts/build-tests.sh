@@ -9,7 +9,7 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 WORKSPACE_ROOT=${WORKSPACE_ROOT:-$(CDPATH= cd -- "$REPO_ROOT/.." && pwd)}
-OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/m3}
+OUT_DIR=${OUT_DIR:-$WORKSPACE_ROOT/tarball/artifacts}
 OUT=${OUT:-$OUT_DIR/vsock-test}
 IPC_TEST_OUT=${IPC_TEST_OUT:-$OUT_DIR/murus-ipc-test}
 IRQ_TEST_OUT=${IRQ_TEST_OUT:-$OUT_DIR/murus-irq-test}

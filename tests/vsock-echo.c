@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Murus contributors
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Minimal ADAS guest vsock smoke test for the Murus M3 service VM.
+ * Minimal guest vsock smoke test for the Murus service VM.
  *
  * Default mode: echo test against the internal host endpoint (CID 2, port
  * 1234). A failed or timed-out attempt is retried until the bounded total
