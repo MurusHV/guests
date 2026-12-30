@@ -6,14 +6,19 @@
 #   1. static service-VM backend daemon (service-vm repo)
 #   2. static BusyBox (service-vm repo, pinned upstream tarball)
 #   3. static guest test programs (vsock smoke test)
-#   4. ext2 rootfs for virtio-blk (service backend overlaid)
-#   5. common initramfs (embeds rootfs.ext2 and the service backend)
-#   6. arm64 Linux 6.18.68 Image with the initramfs embedded
-#   7. Murus-wrapped Linux image
+#   4. role rootfs images for virtio-blk (service, guest1, guest2) plus the
+#      transitional compatibility tree
+#   5. role initramfs images embedding their own rootfs image
+#   6. arm64 Linux 6.18.68 Images with the role initramfs embedded (compat
+#      legacy Image plus Image.service, Image.guest1 and Image.guest2)
+#   7. Murus-wrapped role images (primacy-stub.img, service-linux.img,
+#      guest1-linux.img, guest2-linux.img) and the transitional guest-linux.img
 #   8. verification + generated SHA256SUMS (not tracked)
 #
 # The backend daemon is built from service-vm/daemon/murus-service.c unless
-# SKIP_SERVICE=1; override the resulting binary with SERVICE_BINARY.
+# SKIP_SERVICE=1; override the resulting binary with SERVICE_BINARY. The
+# primacy stub is built from murus/crates/guest-stub; its raw flattened payload
+# must stay below the partition counter offset 0x1000.
 #
 # Environment overrides: OUT_DIR, WORKSPACE_ROOT, SERVICE_VM_DIR, KERNEL_SRC,
 # JOBS, USER_CROSS_COMPILE, KERNEL_CROSS_COMPILE, SKIP_SERVICE=1,
@@ -35,7 +40,7 @@ IRQ_TEST_BINARY=${IRQ_TEST_BINARY:-$OUT_DIR/murus-irq-test}
 export WORKSPACE_ROOT OUT_DIR SERVICE_VM_DIR BUILD_DIR KERNEL_SRC PYTHON SERVICE_BINARY TEST_BINARY IPC_TEST_BINARY IRQ_TEST_BINARY
 export PYTHONDONTWRITEBYTECODE=1
 
-for dir in "${MUSL_BIN:-/opt/musl/bin}" "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-unknown-linux-gnu/bin}" "${LOCAL_BIN:-$HOME/.local/bin}"; do
+for dir in "${MUSL_BIN:-/opt/musl/bin}" "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-unknown-linux-gnu/bin}" "${LOCAL_BIN:-$HOME/.local/bin}" "${CARGO_HOME:-$HOME/.cargo}/bin" "$HOME/.cargo/bin"; do
     if [ -d "$dir" ]; then
         PATH="$dir:$PATH"
     fi
@@ -64,18 +69,48 @@ if [ "${SKIP_BUSYBOX:-0}" != "1" ]; then
     CROSS_COMPILE="$USER_CROSS_COMPILE" "$SERVICE_VM_DIR/scripts/build-busybox.sh"
 fi
 CROSS_COMPILE="$USER_CROSS_COMPILE" "$SCRIPT_DIR/build-tests.sh"
-"$SCRIPT_DIR/build-rootfs.sh"
-"$SCRIPT_DIR/build-initramfs.sh"
+
+# Build the transitional compatibility tree first; role trees are exclusive
+# and never receive another role's payload.
+"$SCRIPT_DIR/build-rootfs.sh" --role compat
+"$SCRIPT_DIR/build-initramfs.sh" --role compat
+for role in service guest1 guest2; do
+    "$SCRIPT_DIR/build-rootfs.sh" --role "$role"
+    "$SCRIPT_DIR/build-initramfs.sh" --role "$role"
+done
+
 if [ "${SKIP_KERNEL:-0}" != "1" ]; then
     if [ ! -f "$KERNEL_SRC/Makefile" ]; then
         "$SCRIPT_DIR/fetch-kernel.sh" --extract
     fi
-    CROSS_COMPILE="$KERNEL_CROSS_COMPILE" "$SCRIPT_DIR/build-kernel.sh"
+    CROSS_COMPILE="$KERNEL_CROSS_COMPILE" "$SCRIPT_DIR/build-kernel.sh" --role compat
+    for role in service guest1 guest2; do
+        CROSS_COMPILE="$KERNEL_CROSS_COMPILE" "$SCRIPT_DIR/build-kernel.sh" --role "$role"
+    done
+else
+    for image in "$OUT_DIR/Image" "$OUT_DIR/Image.service" "$OUT_DIR/Image.guest1" "$OUT_DIR/Image.guest2"; do
+        if [ ! -f "$image" ]; then
+            echo "build-all: SKIP_KERNEL=1 but $image is missing; build it first" >&2
+            exit 1
+        fi
+    done
 fi
+
 "$PYTHON" "$SCRIPT_DIR/wrap-image.py" "$OUT_DIR/Image" "$OUT_DIR/guest-linux.img" --kind linux
+for role in service guest1 guest2; do
+    "$PYTHON" "$SCRIPT_DIR/wrap-image.py" "$OUT_DIR/Image.$role" "$OUT_DIR/$role-linux.img" --kind linux
+done
+
+"$SCRIPT_DIR/build-primacy-stub.sh"
+"$PYTHON" "$SCRIPT_DIR/wrap-image.py" "$BUILD_DIR/primacy-stub.bin" "$OUT_DIR/primacy-stub.img" --kind baremetal
 "$PYTHON" "$SCRIPT_DIR/verify-artifacts.py" --out-dir "$OUT_DIR" --write-sums
 
 echo "build-all: artifacts in $OUT_DIR"
-ls -l "$OUT_DIR"/Image "$OUT_DIR"/guest-linux.img "$OUT_DIR"/initramfs.cpio.gz \
-      "$OUT_DIR"/busybox "$OUT_DIR"/rootfs.ext2 "$OUT_DIR"/vsock-test "$OUT_DIR"/murus-ipc-test "$OUT_DIR"/murus-irq-test \
+ls -l "$OUT_DIR"/Image "$OUT_DIR"/Image.service "$OUT_DIR"/Image.guest1 "$OUT_DIR"/Image.guest2 \
+      "$OUT_DIR"/primacy-stub.img "$OUT_DIR"/service-linux.img "$OUT_DIR"/guest1-linux.img "$OUT_DIR"/guest2-linux.img \
+      "$OUT_DIR"/guest-linux.img "$OUT_DIR"/initramfs.cpio.gz "$OUT_DIR"/initramfs.service.cpio.gz \
+      "$OUT_DIR"/initramfs.guest1.cpio.gz "$OUT_DIR"/initramfs.guest2.cpio.gz \
+      "$OUT_DIR"/busybox "$OUT_DIR"/rootfs.ext2 "$OUT_DIR"/rootfs.service.ext2 \
+      "$OUT_DIR"/rootfs.guest1.ext2 "$OUT_DIR"/rootfs.guest2.ext2 \
+      "$OUT_DIR"/vsock-test "$OUT_DIR"/murus-ipc-test "$OUT_DIR"/murus-irq-test \
       "$OUT_DIR"/SHA256SUMS
