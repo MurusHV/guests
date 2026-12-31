@@ -5,7 +5,7 @@
 
 ## Workspace checkout
 
-The complete Phase 1 workspace (six repositories) is described by the
+The complete Phase 1 / Phase 1.5 workspace (six repositories) is described by the
 [`manifest`](https://github.com/MurusHV/manifest) repository. From a clean
 directory:
 
@@ -26,8 +26,10 @@ repository); the guest kernel, per-role initramfs/ext2 rootfs and image
 packaging live here. The service VM's BusyBox config, service-only init and
 backend daemon source live in the sibling `service-vm` repository. Each of
 the four roles has its own identity marker, Linux image, initramfs and rootfs;
-the shared compatibility `guest-linux.img` remains only as the transitional
-M8 input.
+the shared compatibility `guest-linux.img` is retained only for compatibility;
+since M8 the Murus configurations consume the per-role images and no longer
+reference it. The ADR-019 image split (M6–M9) is complete for the QEMU form;
+real-board secure loading and image signing remain Phase 2.
 
 ## Repository layout
 
