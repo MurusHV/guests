@@ -70,6 +70,17 @@ case "$ROLE" in
         ;;
 esac
 
+# The Murus Python tooling requires Python >= 3.7.
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "build-rootfs: $PYTHON not found; set PYTHON=/path/to/python3" >&2
+    exit 1
+fi
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)'; then
+    python_version=$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo unknown)
+    echo "build-rootfs: $PYTHON is Python $python_version, but Python >= 3.7 is required; set PYTHON=/path/to/python3 (e.g. export PYTHON=/usr/bin/python3)" >&2
+    exit 1
+fi
+
 if [ ! -f "$BUSYBOX" ]; then
     echo "build-rootfs: static BusyBox not found at $BUSYBOX" >&2
     echo "  build it with service-vm/scripts/build-busybox.sh or pass --busybox FILE" >&2

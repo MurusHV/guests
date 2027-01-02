@@ -83,7 +83,12 @@ if ! command -v make >/dev/null 2>&1; then
     exit 1
 fi
 if ! command -v "$PYTHON" >/dev/null 2>&1; then
-    echo "build-kernel: $PYTHON not found" >&2
+    echo "build-kernel: $PYTHON not found; set PYTHON=/path/to/python3" >&2
+    exit 1
+fi
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)'; then
+    python_version=$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo unknown)
+    echo "build-kernel: $PYTHON is Python $python_version, but Python >= 3.7 is required; set PYTHON=/path/to/python3 (e.g. export PYTHON=/usr/bin/python3)" >&2
     exit 1
 fi
 if [ ! -f "$DEFCONFIG" ]; then

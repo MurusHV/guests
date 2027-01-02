@@ -48,6 +48,17 @@ for dir in "${MUSL_BIN:-/opt/musl/bin}" "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-u
 done
 export PATH
 
+# The Murus Python tooling requires Python >= 3.7.
+if ! command -v "$PYTHON" >/dev/null 2>&1; then
+    echo "build-all: $PYTHON not found; set PYTHON=/path/to/python3" >&2
+    exit 1
+fi
+if ! "$PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 7) else 1)'; then
+    python_version=$("$PYTHON" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || echo unknown)
+    echo "build-all: $PYTHON is Python $python_version, but Python >= 3.7 is required; set PYTHON=/path/to/python3 (e.g. export PYTHON=/usr/bin/python3)" >&2
+    exit 1
+fi
+
 # Userland (daemon, BusyBox, test helpers) and the kernel intentionally use
 # different cross compilers. Prefer an installed musl compiler for userland;
 # the kernel stays on the glibc cross toolchain. A CI runner may expose the musl
