@@ -41,5 +41,6 @@ struct murus_irq_exchange {
 #define MURUS_IRQ_IOC_PRIORITY _IO(MURUS_IRQ_IO_MAGIC, 3)
 #define MURUS_IRQ_IOC_EXCHANGE _IOWR(MURUS_IRQ_IO_MAGIC, 4, struct murus_irq_exchange)
 #define MURUS_IRQ_IOC_RESET    _IO(MURUS_IRQ_IO_MAGIC, 5)
+#define MURUS_IRQ_IOC_GROUP1   _IO(MURUS_IRQ_IO_MAGIC, 6)
 
 #endif

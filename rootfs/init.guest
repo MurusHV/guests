@@ -68,6 +68,7 @@ rootdev=
 sa004_test=0
 ipc_test=0
 irq_test=0
+fp_test=0
 console_shell=0
 if [ -r /proc/cmdline ]; then
     read -r cmdline < /proc/cmdline || cmdline=
@@ -84,6 +85,9 @@ if [ -r /proc/cmdline ]; then
                 ;;
             murus.irq_test=1)
                 irq_test=1
+                ;;
+            murus.fp_test=1)
+                fp_test=1
                 ;;
             murus.console=shell)
                 console_shell=1
@@ -121,6 +125,20 @@ if [ "$console_shell" -eq 1 ]; then
     fi
 else
     echo "linux booted"
+    if [ "$fp_test" -eq 1 ]; then
+        online_cpus=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null || true)
+        if [ "${online_cpus:-0}" -ge 2 ]; then
+            echo "linux fp test"
+            if [ -x /usr/bin/murus-fp-test ]; then
+                /usr/bin/murus-fp-test
+                echo "linux fp test exit $?"
+            else
+                echo "linux fp test: FAIL (murus-fp-test missing)"
+            fi
+        else
+            echo "linux fp test: SKIP (need >=2 CPUs)"
+        fi
+    fi
     if [ "$irq_test" -eq 1 ]; then
         echo "linux irq test"
         if [ -x /usr/bin/murus-irq-test ]; then

@@ -22,6 +22,7 @@ SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
 TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
 IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
 IRQ_TEST_BINARY=${IRQ_TEST_BINARY:-$OUT_DIR/murus-irq-test}
+FP_TEST_BINARY=${FP_TEST_BINARY:-$OUT_DIR/murus-fp-test}
 OUT=${OUT:-}
 LABEL=${LABEL:-}
 PYTHON=${PYTHON:-python3}
@@ -38,6 +39,7 @@ while [ "$#" -gt 0 ]; do
         --test-binary) TEST_BINARY=$2; shift 2 ;;
         --ipc-test-binary) IPC_TEST_BINARY=$2; shift 2 ;;
         --irq-test-binary) IRQ_TEST_BINARY=$2; shift 2 ;;
+        --fp-test-binary) FP_TEST_BINARY=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
         --label) LABEL=$2; shift 2 ;;
         -h|--help)
@@ -92,6 +94,7 @@ case "$ROLE" in
         require_file "guest test binary" "$TEST_BINARY" "--test-binary"
         require_file "Linux IPC test binary" "$IPC_TEST_BINARY" "--ipc-test-binary"
         require_file "Linux IRQ test binary" "$IRQ_TEST_BINARY" "--irq-test-binary"
+        require_file "Linux FP test binary" "$FP_TEST_BINARY" "--fp-test-binary"
         ;;
     service)
         if [ ! -f "$SERVICE_BINARY" ]; then
@@ -137,12 +140,14 @@ if [ "$ROLE" = "compat" ]; then
     install -m 0755 "$TEST_BINARY" "$STAGE/usr/bin/vsock-test"
     install -m 0755 "$IPC_TEST_BINARY" "$STAGE/usr/bin/murus-ipc-test"
     install -m 0755 "$IRQ_TEST_BINARY" "$STAGE/usr/bin/murus-irq-test"
+    install -m 0755 "$FP_TEST_BINARY" "$STAGE/usr/bin/murus-fp-test"
 elif [ "$ROLE" = "service" ]; then
     install -m 0755 "$SERVICE_BINARY" "$STAGE/usr/bin/murus-service"
 else
     install -m 0755 "$TEST_BINARY" "$STAGE/usr/bin/vsock-test"
     install -m 0755 "$IPC_TEST_BINARY" "$STAGE/usr/bin/murus-ipc-test"
     install -m 0755 "$IRQ_TEST_BINARY" "$STAGE/usr/bin/murus-irq-test"
+    install -m 0755 "$FP_TEST_BINARY" "$STAGE/usr/bin/murus-fp-test"
 fi
 
 if [ "$ROLE" != "compat" ]; then

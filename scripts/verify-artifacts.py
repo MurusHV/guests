@@ -46,7 +46,7 @@ DEFAULT_OUT = WORKSPACE_ROOT / "tarball" / "artifacts"
 ROLE_NAMES = ["service", "guest1", "guest2"]
 ARTIFACTS = [
     "Image", "guest-linux.img", "initramfs.cpio.gz", "busybox", "murus-service",
-    "vsock-test", "murus-ipc-test", "murus-irq-test", "rootfs.ext2",
+    "vsock-test", "murus-ipc-test", "murus-irq-test", "murus-fp-test", "rootfs.ext2",
 ]
 for _role in ROLE_NAMES:
     ARTIFACTS.extend([
@@ -59,7 +59,7 @@ ARM64_IMAGE_MAGIC = 0x644D5241
 EXT2_MAGIC = 0xEF53
 ELF_MACHINE_AARCH64 = 183
 MURUS_MAGIC = 0x5552554D
-TEST_ARTIFACTS = ("vsock-test", "murus-ipc-test", "murus-irq-test")
+TEST_ARTIFACTS = ("vsock-test", "murus-ipc-test", "murus-irq-test", "murus-fp-test")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -294,6 +294,8 @@ def check_initramfs(out_dir: Path, role: str, initramfs_name: str, rootfs_name: 
             "guest role default": f"role={role}".encode(),
             "guest test hook": b"run_guest_tests",
             "IRQ test": b"murus.irq_test=1",
+            "FP test": b"murus.fp_test=1",
+            "FP helper": b"/usr/bin/murus-fp-test",
             "explicit vsock halt": b"/usr/bin/vsock-test --halt",
             "halt result": b"isolation-2 halt request sent",
         }, path, role)

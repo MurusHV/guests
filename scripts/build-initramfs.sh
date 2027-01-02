@@ -24,6 +24,7 @@ ROOTFS_IMAGE=${ROOTFS_IMAGE:-}
 TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
 IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
 IRQ_TEST_BINARY=${IRQ_TEST_BINARY:-$OUT_DIR/murus-irq-test}
+FP_TEST_BINARY=${FP_TEST_BINARY:-$OUT_DIR/murus-fp-test}
 OUT=${OUT:-}
 PYTHON=${PYTHON:-python3}
 ROLE=${ROLE:-compat}
@@ -41,6 +42,7 @@ while [ "$#" -gt 0 ]; do
         --test-binary) TEST_BINARY=$2; shift 2 ;;
         --ipc-test-binary) IPC_TEST_BINARY=$2; shift 2 ;;
         --irq-test-binary) IRQ_TEST_BINARY=$2; shift 2 ;;
+        --fp-test-binary) FP_TEST_BINARY=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
         --without-service-overlay) include_service=0; shift ;;
         -h|--help)
@@ -85,10 +87,10 @@ if [ ! -f "$ROOTFS_IMAGE" ]; then
     echo "  run scripts/build-rootfs.sh --role $ROLE first, or pass --rootfs FILE" >&2
     exit 1
 fi
-if [ ! -f "$TEST_BINARY" ] || [ ! -f "$IPC_TEST_BINARY" ] || [ ! -f "$IRQ_TEST_BINARY" ]; then
+if [ ! -f "$TEST_BINARY" ] || [ ! -f "$IPC_TEST_BINARY" ] || [ ! -f "$IRQ_TEST_BINARY" ] || [ ! -f "$FP_TEST_BINARY" ]; then
     if [ "$ROLE" = "compat" ] || [ "$ROLE" = "guest1" ] || [ "$ROLE" = "guest2" ]; then
-        echo "build-initramfs: guest test binaries missing (need vsock-test, murus-ipc-test, murus-irq-test)" >&2
-        echo "  build them with scripts/build-tests.sh or pass --test-binary/--ipc-test-binary/--irq-test-binary" >&2
+        echo "build-initramfs: guest test binaries missing (need vsock-test, murus-ipc-test, murus-irq-test, murus-fp-test)" >&2
+        echo "  build them with scripts/build-tests.sh or pass --test-binary/--ipc-test-binary/--irq-test-binary/--fp-test-binary" >&2
         exit 1
     fi
 fi
@@ -137,12 +139,14 @@ if [ "$ROLE" = "compat" ]; then
     install -m 0755 "$TEST_BINARY" "$ROOTFS/usr/bin/vsock-test"
     install -m 0755 "$IPC_TEST_BINARY" "$ROOTFS/usr/bin/murus-ipc-test"
     install -m 0755 "$IRQ_TEST_BINARY" "$ROOTFS/usr/bin/murus-irq-test"
+    install -m 0755 "$FP_TEST_BINARY" "$ROOTFS/usr/bin/murus-fp-test"
 elif [ "$ROLE" = "service" ]; then
     install -m 0755 "$SERVICE_BINARY" "$ROOTFS/usr/bin/murus-service"
 else
     install -m 0755 "$TEST_BINARY" "$ROOTFS/usr/bin/vsock-test"
     install -m 0755 "$IPC_TEST_BINARY" "$ROOTFS/usr/bin/murus-ipc-test"
     install -m 0755 "$IRQ_TEST_BINARY" "$ROOTFS/usr/bin/murus-irq-test"
+    install -m 0755 "$FP_TEST_BINARY" "$ROOTFS/usr/bin/murus-fp-test"
 fi
 
 if [ "$ROLE" != "compat" ]; then

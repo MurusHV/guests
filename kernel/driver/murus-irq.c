@@ -92,6 +92,7 @@ struct murus_irq_exchange {
 #define MURUS_IRQ_IOC_EXCHANGE \
 	_IOWR(MURUS_IRQ_IO_MAGIC, 4, struct murus_irq_exchange)
 #define MURUS_IRQ_IOC_RESET _IO(MURUS_IRQ_IO_MAGIC, 5)
+#define MURUS_IRQ_IOC_GROUP1 _IO(MURUS_IRQ_IO_MAGIC, 6)
 
 struct murus_irq {
 	struct miscdevice misc;
@@ -471,6 +472,36 @@ out_early:
 	return status;
 }
 
+/*
+ * Exercise the hypervisor's Group 1 maintenance path: the guest clears
+ * ICC_IGRPEN1_EL1 (VENG1 -> 0), waits while the virtual CPU interface is
+ * disabled, then restores the previous enable.  With VGrp1DIE enabled in
+ * ICH_HCR_EL2 this produces an unacknowledged deactivation maintenance
+ * interrupt storm; the fixed hypervisor leaves the enable clear.
+ */
+static int murus_irq_group1_cycle(void)
+{
+	unsigned long flags;
+	u64 saved;
+
+	local_irq_save(flags);
+	migrate_disable();
+	saved = read_sysreg_s(SYS_ICC_IGRPEN1_EL1);
+	if ((saved & 1ULL) == 0) {
+		migrate_enable();
+		local_irq_restore(flags);
+		return -EIO;
+	}
+	write_sysreg_s(0ULL, SYS_ICC_IGRPEN1_EL1);
+	isb();
+	mdelay(20);
+	write_sysreg_s(saved, SYS_ICC_IGRPEN1_EL1);
+	isb();
+	migrate_enable();
+	local_irq_restore(flags);
+	return 0;
+}
+
 static long murus_irq_ioctl(struct file *file, unsigned int cmd,
 			    unsigned long arg)
 {
@@ -516,6 +547,10 @@ static long murus_irq_ioctl(struct file *file, unsigned int cmd,
 		atomic_set(&murus_irq->recv[0], 0);
 		atomic_set(&murus_irq->recv[1], 0);
 		return 0;
+	case MURUS_IRQ_IOC_GROUP1:
+		if (atomic_read(&murus_irq->exchange_active) != 0)
+			return -EBUSY;
+		return murus_irq_group1_cycle();
 	default:
 		return -ENOTTY;
 	}

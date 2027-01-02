@@ -105,8 +105,8 @@ guests/scripts/build-all.sh
 1. `service-vm/scripts/build-service.sh` → static `tarball/artifacts/murus-service`
    from `service-vm/daemon/murus-service.c` (skip with `SKIP_SERVICE=1`);
 2. `service-vm/scripts/build-busybox.sh` → `tarball/artifacts/busybox`;
-3. `build-tests.sh` → static `vsock-test`, `murus-ipc-test` and `murus-irq-test`
-   from `tests/`;
+3. `build-tests.sh` → static `vsock-test`, `murus-ipc-test`, `murus-irq-test`
+   and `murus-fp-test` from `tests/`;
 4. `build-rootfs.sh --role <role>` for `compat`, `service`, `guest1` and `guest2`
    → `rootfs.ext2`, `rootfs.service.ext2` and `rootfs.guest{1,2}.ext2`;
 5. `build-initramfs.sh --role <role>` for the same roles → `initramfs.cpio.gz`,
@@ -199,10 +199,12 @@ in-tree `mkcpio.py` (uid/gid 0, sorted entries, mtime 0), so no host `cpio` or
 - **service role** (`initramfs.service.cpio.gz`, `Image.service`): the
   service-VM `/init`, the service `/usr` overlay, `/usr/bin/murus-service`
   (0755), and that role's `rootfs.service.ext2` at `/rootfs.ext2`. It does
-  **not** contain `vsock-test`, `murus-ipc-test` or `murus-irq-test`.
+  **not** contain `vsock-test`, `murus-ipc-test`, `murus-irq-test` or
+  `murus-fp-test`.
 - **guest1 / guest2 roles** (`initramfs.guest{1,2}.cpio.gz`,
   `Image.guest{1,2}`): the guest-only `/init`, the guest test binaries
-  (`vsock-test`, `murus-ipc-test`, `murus-irq-test` at 0755), and that role's
+  (`vsock-test`, `murus-ipc-test`, `murus-irq-test`, `murus-fp-test` at 0755),
+  and that role's
   `rootfs.guest{1,2}.ext2` at `/rootfs.ext2`. They do **not** contain the
   service `/usr` overlay or `murus-service`.
 - **compatibility role** (`initramfs.cpio.gz`, transitional `Image` and
@@ -220,7 +222,8 @@ booted`, serves virtio devices only when the command line advertises
 `murus.virtio=`, runs the backend for a `murus.console=shell` console, and
 otherwise stays alive. Guest roles print `linux booted`, run the generic
 guest tests, and honor the existing `murus.console=shell`,
-`murus.ipc_test=1`, `murus.irq_test=1` and `murus.sa004_test=halt` switches.
+`murus.ipc_test=1`, `murus.irq_test=1`, `murus.fp_test=1` and
+`murus.sa004_test=halt` switches.
 The compatibility `/init` also accepts `murus.role=service`; role images do
 not depend on that token because their role is fixed by their own content and
 marker.
@@ -251,8 +254,9 @@ It checks the arm64 Image magic at 0x38, the per-role embedded initramfs bytes,
 the cpio contents (`/init` with the role-specific behavior, `/etc/murus-role`
 exactly `service`/`guest1`/`guest2`, `/bin/busybox`, `/bin/sh` symlink,
 matching `/usr/bin/murus-service`, `/usr/bin/vsock-test` (including the
-`--halt` handshake markers), `/usr/bin/murus-ipc-test` and
-`/usr/bin/murus-irq-test` at mode 0755, and the role's `/rootfs.ext2` matching
+`--halt` handshake markers), `/usr/bin/murus-ipc-test`,
+`/usr/bin/murus-irq-test` and `/usr/bin/murus-fp-test` at mode 0755, and the
+role's `/rootfs.ext2` matching
 that role's artifact). It rejects cross-role payloads (for example tests in
 the service image or the service backend in a guest image), checks each ext2
 superblock magic 0xef53 and label, and verifies every role Image/wrapper and
@@ -326,7 +330,8 @@ The canonical names are listed below and in the generated `tarball/artifacts/SHA
 | `vsock-test` | static aarch64 AF_VSOCK smoke test (CID 2 port 1234 echo; `--halt` test control port 1235) |
 | `murus-ipc-test` | static aarch64 Linux IPC sender/receiver smoke test (`/dev/murus-ipcN`) |
 | `murus-irq-test` | static aarch64 Linux virtual IRQ smoke test |
-| `SHA256SUMS` | `sha256sum`-compatible sums for the 22 artifacts |
+| `murus-fp-test` | static aarch64 two-vCPU Linux FP/SIMD register-state test under TDM switches (`murus.fp_test=1`) |
+| `SHA256SUMS` | `sha256sum`-compatible sums for the 23 artifacts |
 
 The four role wrappers have distinct payloads and SHA-256 values; all carry
 their role marker in both the initramfs and the rootfs. The compatibility

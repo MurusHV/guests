@@ -37,7 +37,8 @@ SERVICE_BINARY=${SERVICE_BINARY:-$OUT_DIR/murus-service}
 TEST_BINARY=${TEST_BINARY:-$OUT_DIR/vsock-test}
 IPC_TEST_BINARY=${IPC_TEST_BINARY:-$OUT_DIR/murus-ipc-test}
 IRQ_TEST_BINARY=${IRQ_TEST_BINARY:-$OUT_DIR/murus-irq-test}
-export WORKSPACE_ROOT OUT_DIR SERVICE_VM_DIR BUILD_DIR KERNEL_SRC PYTHON SERVICE_BINARY TEST_BINARY IPC_TEST_BINARY IRQ_TEST_BINARY
+FP_TEST_BINARY=${FP_TEST_BINARY:-$OUT_DIR/murus-fp-test}
+export WORKSPACE_ROOT OUT_DIR SERVICE_VM_DIR BUILD_DIR KERNEL_SRC PYTHON SERVICE_BINARY TEST_BINARY IPC_TEST_BINARY IRQ_TEST_BINARY FP_TEST_BINARY
 export PYTHONDONTWRITEBYTECODE=1
 
 for dir in "${MUSL_BIN:-/opt/musl/bin}" "${TOOLCHAIN_BIN:-$HOME/.local/aarch64-unknown-linux-gnu/bin}" "${LOCAL_BIN:-$HOME/.local/bin}" "${CARGO_HOME:-$HOME/.cargo}/bin" "$HOME/.cargo/bin"; do
@@ -113,4 +114,5 @@ ls -l "$OUT_DIR"/Image "$OUT_DIR"/Image.service "$OUT_DIR"/Image.guest1 "$OUT_DI
       "$OUT_DIR"/busybox "$OUT_DIR"/rootfs.ext2 "$OUT_DIR"/rootfs.service.ext2 \
       "$OUT_DIR"/rootfs.guest1.ext2 "$OUT_DIR"/rootfs.guest2.ext2 \
       "$OUT_DIR"/vsock-test "$OUT_DIR"/murus-ipc-test "$OUT_DIR"/murus-irq-test \
+      "$OUT_DIR"/murus-fp-test \
       "$OUT_DIR"/SHA256SUMS

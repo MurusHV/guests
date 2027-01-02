@@ -106,6 +106,15 @@ int main(void)
     if (info.version != 1 || info.early_ok != 1)
         ret = -1;
 
+    if (ret == 0) {
+        if (ioctl(fd, MURUS_IRQ_IOC_GROUP1) != 0) {
+            printf("[irq] group1 disable state=fail errno=%d\n", errno);
+            ret = -1;
+        } else {
+            printf("[irq] group1 disable state=ok\n");
+        }
+    }
+
     online = (int)info.vcpus;
     if (ret == 0 && online == 1) {
         if (ioctl(fd, MURUS_IRQ_IOC_PRIORITY) != 0) {
