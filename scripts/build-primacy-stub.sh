@@ -39,15 +39,21 @@ if [ ! -f "$MURUS_DIR/crates/guest-stub/Cargo.toml" ]; then
     exit 1
 fi
 
-CARGO_TARGET_DIR="$TARGET_DIR" "$CARGO" build --release \
-    --manifest-path "$MURUS_DIR/crates/guest-stub/Cargo.toml" \
-    --target aarch64-unknown-none
+# rustup selects the Murus toolchain from the nearest rust-toolchain.toml, so
+# run cargo and rustc from inside the Murus checkout rather than from whatever
+# directory invoked this script (e.g. the workspace root named in the READMEs).
+(
+    cd "$MURUS_DIR"
+    CARGO_TARGET_DIR="$TARGET_DIR" "$CARGO" build --release \
+        --manifest-path "$MURUS_DIR/crates/guest-stub/Cargo.toml" \
+        --target aarch64-unknown-none
+)
 elf=$TARGET_DIR/aarch64-unknown-none/release/guest-stub
 
 objcopy=${OBJCOPY:-}
 if [ -z "$objcopy" ]; then
-    sysroot=$("$RUSTC" --print sysroot)
-    host=$("$RUSTC" -vV | awk '/^host:/{print $2}')
+    sysroot=$(cd "$MURUS_DIR" && "$RUSTC" --print sysroot)
+    host=$(cd "$MURUS_DIR" && "$RUSTC" -vV | awk '/^host:/{print $2}')
     candidate="$sysroot/lib/rustlib/$host/bin/llvm-objcopy"
     if [ -x "$candidate" ]; then
         objcopy=$candidate

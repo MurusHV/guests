@@ -96,7 +96,7 @@ scripts/
 ## Build
 
 ```sh
-# one-shot build, from the Hypervisor workspace root
+# one-shot build from the Hypervisor workspace root (the script is working-directory independent)
 guests/scripts/build-all.sh
 ```
 
